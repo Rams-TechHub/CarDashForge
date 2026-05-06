@@ -38,6 +38,24 @@ class AppSettingsViewModel @Inject constructor(
         initialValue = 0
     )
 
+    val mediaApp: StateFlow<String> = preferencesRepository.mediaApp.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = ""
+    )
+
+    val navigationApp: StateFlow<String> = preferencesRepository.navigationApp.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = ""
+    )
+
+    val phoneApp: StateFlow<String> = preferencesRepository.phoneApp.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = ""
+    )
+
     fun setDarkTheme(value: Boolean) = viewModelScope.launch { preferencesRepository.setDarkTheme(value) }
     fun setClockScreensaver(value: Boolean) = viewModelScope.launch {
         preferencesRepository.setClockScreensaver(value)
@@ -45,4 +63,7 @@ class AppSettingsViewModel @Inject constructor(
 
     fun setSplitRatio(value: Float) = viewModelScope.launch { preferencesRepository.setSplitRatio(value) }
     fun setHomePage(value: Int) = viewModelScope.launch { preferencesRepository.setHomePage(value) }
+    fun setMediaApp(value: String) = viewModelScope.launch { preferencesRepository.setMediaApp(value) }
+    fun setNavigationApp(value: String) = viewModelScope.launch { preferencesRepository.setNavigationApp(value) }
+    fun setPhoneApp(value: String) = viewModelScope.launch { preferencesRepository.setPhoneApp(value) }
 }

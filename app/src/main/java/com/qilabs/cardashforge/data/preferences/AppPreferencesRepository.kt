@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,10 @@ class AppPreferencesRepository @Inject constructor(
     val clockScreensaver: Flow<Boolean> = context.dataStore.data.map { it[Keys.ClockScreensaver] ?: true }
     val splitRatio: Flow<Float> = context.dataStore.data.map { it[Keys.SplitRatio] ?: 0.5f }
     val homePage: Flow<Int> = context.dataStore.data.map { it[Keys.HomePage] ?: 0 }
+    val layoutPresets: Flow<String> = context.dataStore.data.map { it[Keys.LayoutPresets] ?: "" }
+    val mediaApp: Flow<String> = context.dataStore.data.map { it[Keys.MediaApp] ?: "" }
+    val navigationApp: Flow<String> = context.dataStore.data.map { it[Keys.NavigationApp] ?: "" }
+    val phoneApp: Flow<String> = context.dataStore.data.map { it[Keys.PhoneApp] ?: "" }
 
     suspend fun setDarkTheme(value: Boolean) = context.dataStore.edit { it[Keys.DarkTheme] = value }
     suspend fun setClockScreensaver(value: Boolean) =
@@ -36,10 +41,19 @@ class AppPreferencesRepository @Inject constructor(
         it[Keys.HomePage] = value.coerceIn(0, 2)
     }
 
+    suspend fun setLayoutPresets(value: String) = context.dataStore.edit { it[Keys.LayoutPresets] = value }
+    suspend fun setMediaApp(value: String) = context.dataStore.edit { it[Keys.MediaApp] = value }
+    suspend fun setNavigationApp(value: String) = context.dataStore.edit { it[Keys.NavigationApp] = value }
+    suspend fun setPhoneApp(value: String) = context.dataStore.edit { it[Keys.PhoneApp] = value }
+
     private object Keys {
         val DarkTheme: Preferences.Key<Boolean> = booleanPreferencesKey("dark_theme")
         val ClockScreensaver: Preferences.Key<Boolean> = booleanPreferencesKey("clock_screensaver")
         val SplitRatio: Preferences.Key<Float> = floatPreferencesKey("split_ratio")
         val HomePage: Preferences.Key<Int> = intPreferencesKey("home_page")
+        val LayoutPresets: Preferences.Key<String> = stringPreferencesKey("layout_presets")
+        val MediaApp: Preferences.Key<String> = stringPreferencesKey("media_app")
+        val NavigationApp: Preferences.Key<String> = stringPreferencesKey("navigation_app")
+        val PhoneApp: Preferences.Key<String> = stringPreferencesKey("phone_app")
     }
 }

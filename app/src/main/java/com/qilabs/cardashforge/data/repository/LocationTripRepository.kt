@@ -11,20 +11,33 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.qilabs.cardashforge.data.trip.TripDao
+import com.qilabs.cardashforge.data.trip.TripEntity
 import com.qilabs.cardashforge.domain.model.TripSnapshot
 import com.qilabs.cardashforge.domain.repository.TripRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import javax.inject.Inject
 import kotlin.math.max
 
 class LocationTripRepository @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val tripDao: TripDao
 ) : TripRepository {
 
-    @SuppressLint("MissingPermission")
+    private val _currentTripSnapshot = MutableStateFlow(TripSnapshot(gpsSpeedKph = 0, distanceKm = 0f, averageSpeedKph = 0))
+    private var currentTripStartTime: Long = 0L
+    private var currentTripDistanceMeters = 0f
+    private var currentTripSpeedSum = 0f
+    private var currentTripSamples = 0
+    private var previousLocation: Location? = null
+
     override fun observeTrip(): Flow<TripSnapshot> = callbackFlow {
         val hasLocationPermission = ContextCompat.checkSelfPermission(
             context,
@@ -37,24 +50,19 @@ class LocationTripRepository @Inject constructor(
         }
 
         val client = LocationServices.getFusedLocationProviderClient(context)
-        var previousLocation: Location? = null
-        var distanceMeters = 0f
-        var samples = 0
-        var speedSum = 0f
 
         fun emitSnapshot(location: Location) {
             val speedKph = max(0, (location.speed * 3.6f).toInt())
-            previousLocation?.let { distanceMeters += it.distanceTo(location) }
+            previousLocation?.let { currentTripDistanceMeters += it.distanceTo(location) }
             previousLocation = location
-            samples++
-            speedSum += speedKph
-            trySend(
-                TripSnapshot(
-                    gpsSpeedKph = speedKph,
-                    distanceKm = distanceMeters / 1000f,
-                    averageSpeedKph = if (samples > 0) (speedSum / samples).toInt() else 0
-                )
+            currentTripSamples++
+            currentTripSpeedSum += speedKph
+            _currentTripSnapshot.value = TripSnapshot(
+                gpsSpeedKph = speedKph,
+                distanceKm = currentTripDistanceMeters / 1000f,
+                averageSpeedKph = if (currentTripSamples > 0) (currentTripSpeedSum / currentTripSamples).toInt() else 0
             )
+            trySend(_currentTripSnapshot.value)
         }
 
         val callback = object : LocationCallback() {
@@ -74,6 +82,47 @@ class LocationTripRepository @Inject constructor(
 
         awaitClose {
             client.removeLocationUpdates(callback)
+        }
+    }
+
+    override suspend fun startNewTrip() {
+        withContext(Dispatchers.IO) {
+            currentTripStartTime = System.currentTimeMillis()
+            currentTripDistanceMeters = 0f
+            currentTripSpeedSum = 0f
+            currentTripSamples = 0
+            previousLocation = null
+            _currentTripSnapshot.value = TripSnapshot(gpsSpeedKph = 0, distanceKm = 0f, averageSpeedKph = 0)
+        }
+    }
+
+    override suspend fun endCurrentTrip() {
+        withContext(Dispatchers.IO) {
+            if (currentTripStartTime > 0) {
+                val endTime = System.currentTimeMillis()
+                val trip = TripEntity(
+                    startTime = currentTripStartTime,
+                    endTime = endTime,
+                    distanceKm = _currentTripSnapshot.value.distanceKm.toDouble(),
+                    averageSpeedKph = _currentTripSnapshot.value.averageSpeedKph.toDouble()
+                )
+                tripDao.insertTrip(trip)
+                currentTripStartTime = 0L // Reset for next trip
+            }
+        }
+    }
+
+    override fun observeTripHistory(): Flow<List<TripSnapshot>> {
+        return tripDao.getAllTrips().map { tripEntities ->
+            tripEntities.map { entity ->
+                TripSnapshot(
+                    gpsSpeedKph = 0, // Not stored in history
+                    distanceKm = entity.distanceKm.toFloat(),
+                    averageSpeedKph = entity.averageSpeedKph.toInt(),
+                    startTime = entity.startTime,
+                    endTime = entity.endTime
+                )
+            }
         }
     }
 }

@@ -17,7 +17,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    tripRepository: TripRepository,
+    private val tripRepository: TripRepository,
     private val obdRepository: ObdRepository,
     private val mediaRepository: MediaRepository
 ) : ViewModel() {
@@ -42,9 +42,29 @@ class HomeViewModel @Inject constructor(
             initialValue = MediaSnapshot()
         )
 
+    val tripHistory: StateFlow<List<TripSnapshot>> = tripRepository.observeTripHistory()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
     init {
         viewModelScope.launch {
             obdRepository.connect()
+            tripRepository.startNewTrip() // Start a new trip when the app launches
+        }
+    }
+
+    fun startNewTrip() {
+        viewModelScope.launch {
+            tripRepository.startNewTrip()
+        }
+    }
+
+    fun endCurrentTrip() {
+        viewModelScope.launch {
+            tripRepository.endCurrentTrip()
         }
     }
 

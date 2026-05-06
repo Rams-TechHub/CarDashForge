@@ -54,8 +54,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,6 +72,12 @@ import com.qilabs.cardashforge.R
 
 import com.qilabs.cardashforge.ui.components.CarGradientBackground
 import com.qilabs.cardashforge.ui.components.GlassSurface
+import com.qilabs.cardashforge.ui.components.DashboardWidget
+import com.qilabs.cardashforge.ui.components.MediaWidget
+import com.qilabs.cardashforge.ui.components.ClimateWidget
+import com.qilabs.cardashforge.ui.components.PhoneWidget
+import com.qilabs.cardashforge.ui.components.WeatherWidget
+import com.qilabs.cardashforge.compat.HeadUnitCompat
 import com.qilabs.cardashforge.ui.viewmodel.AppSettingsViewModel
 import com.qilabs.cardashforge.ui.viewmodel.HomeViewModel
 import kotlinx.coroutines.launch
@@ -110,6 +114,9 @@ fun HomeDashboardScreen(
     val trip by viewModel.tripState.collectAsStateWithLifecycle()
     val obd by viewModel.obdState.collectAsStateWithLifecycle()
     val media by viewModel.mediaState.collectAsStateWithLifecycle()
+    val mediaApp by appSettingsViewModel.mediaApp.collectAsStateWithLifecycle()
+    val navigationApp by appSettingsViewModel.navigationApp.collectAsStateWithLifecycle()
+    val phoneApp by appSettingsViewModel.phoneApp.collectAsStateWithLifecycle()
     val persistedSplit by appSettingsViewModel.splitRatio.collectAsStateWithLifecycle()
     val persistedPage by appSettingsViewModel.homePage.collectAsStateWithLifecycle()
     var leftPanelWeight by remember(persistedSplit) { mutableFloatStateOf(persistedSplit) }
@@ -172,6 +179,7 @@ fun HomeDashboardScreen(
                     kotlin.math.abs(it)
                 }
                 Row(modifier = Modifier.fillMaxSize()) {
+                    // Left Panel: Navigation Map
                     GlassSurface(
                         modifier = Modifier
                             .weight(animatedWeight)
@@ -180,20 +188,21 @@ fun HomeDashboardScreen(
                                 alpha = (1f - (pageOffset * 0.12f)).coerceIn(0.82f, 1f)
                                 scaleX = 1f - (pageOffset * 0.04f)
                                 scaleY = 1f - (pageOffset * 0.04f)
+                            }
+                            .clickable {
+                                if (navigationApp.isNotEmpty()) {
+                                    HeadUnitCompat.launchApp(context, navigationApp)
+                                }
                             },
                         alpha = 0.78f,
                         glowColor = ambientColor?.copy(alpha = 0.4f) ?: Color(0x334DA3FF)
                     ) {
-                        when (page) {
-                            0 -> MusicWidget(
-                                media = media,
-                                onPlayPause = viewModel::playPause,
-                                onSkipNext = viewModel::skipToNext,
-                                onSkipPrevious = viewModel::skipToPrevious
-                            )
-                            1 -> NavigationWidget()
-                            else -> AppsQuickPanel(onOpenDrawer)
-                        }
+                        // Navigation Map
+                        AsyncImage(
+                            model = R.drawable.navigation_map_placeholder,
+                            contentDescription = "Navigation Map",
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                     Spacer(
                         modifier = Modifier
@@ -210,7 +219,8 @@ fun HomeDashboardScreen(
                                 }
                             }
                     )
-                    GlassSurface(
+                    // Right Panel: Vehicle Visualization and Widgets
+                    Column(
                         modifier = Modifier
                             .weight(1f - animatedWeight)
                             .fillMaxSize()
@@ -219,330 +229,210 @@ fun HomeDashboardScreen(
                                 scaleX = 1f - (pageOffset * 0.04f)
                                 scaleY = 1f - (pageOffset * 0.04f)
                             },
-                        alpha = 0.78f
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        TripAndObdPanel(
-                            speed = trip.gpsSpeedKph,
-                            avgSpeed = trip.averageSpeedKph,
-                            distance = trip.distanceKm,
-                            rpm = obd.rpm,
-                            coolantTemp = obd.coolantTempC,
-                            onOpenObd = onOpenObd
-                        )
+                        // Vehicle Visualization (Placeholder for now)
+                        GlassSurface(modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp)) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                // Car Image
+                                AsyncImage(
+                                    model = R.drawable.car_model_3_side_view, // Assuming we add this drawable
+                                    contentDescription = "Car Model",
+                                    modifier = Modifier.fillMaxSize(0.8f)
+                                )
+                                // Telemetry Overlays (Placeholders)
+                                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("84%", color = Color.Green, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
+                                        Text("${obd.fuelLevelPercent ?: "--"}%", color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("${obd.speedKph ?: trip.gpsSpeedKph} km/h", color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
+                                        Text("Range: ${trip.distanceKm.toInt()} km", color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                        // 2x2 Widget Grid
+                        Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                                MediaWidget(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .padding(end = 8.dp, bottom = 8.dp)
+                                        .clickable {
+                                            if (mediaApp.isNotEmpty()) {
+                                                HeadUnitCompat.launchApp(context, mediaApp)
+                                            } else {
+                                                onOpenMusic()
+                                            }
+                                        },
+                                    media = media,
+                                    onPlayPause = viewModel::playPause,
+                                    onSkipNext = viewModel::skipToNext,
+                                    onSkipPrevious = viewModel::skipToPrevious
+                                )
+                                ClimateWidget(modifier = Modifier.weight(1f).fillMaxWidth().padding(end = 8.dp, top = 8.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                                PhoneWidget(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .padding(start = 8.dp, bottom = 8.dp)
+                                        .clickable {
+                                            if (phoneApp.isNotEmpty()) {
+                                                HeadUnitCompat.launchApp(context, phoneApp)
+                                            }
+                                        }
+                                )
+                                WeatherWidget(modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 8.dp, top = 8.dp))
+                            }
+                        }
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             BottomDock(
-                selectedDock = selectedDock,
+                selected = selectedDock,
                 onSelect = { selectedDock = it },
                 onOpenDrawer = onOpenDrawer,
                 onOpenStore = onOpenStore,
-                onOpenMusic = onOpenMusic
+                onOpenMusic = onOpenMusic,
+                onOpenObd = onOpenObd,
+                onOpenSettings = onOpenSettings
             )
         }
     }
 }
 
 @Composable
-private fun TopStatusBar(speedKph: Int, onOpenSettings: () -> Unit) {
-    var now by remember { mutableStateOf(Date()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = Date()
-            delay(1000)
+fun TopStatusBar(
+    speedKph: Int,
+    onOpenSettings: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Home, contentDescription = "Home", tint = Color.White, modifier = Modifier.size(24.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("AURA EV", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
         }
-    }
-    val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
-    val date = SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(now)
-    val pulse = rememberInfiniteTransition(label = "speedGlow")
-    val glow by pulse.animateFloat(
-        initialValue = 0.7f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(animation = tween(1300)),
-        label = "speedAlpha"
-    )
-    GlassSurface(modifier = Modifier.fillMaxWidth(), alpha = 0.8f) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(
-                    painter = painterResource(id = R.drawable.car_dash_forge_logo),
-                    contentDescription = "CarDashForge",
-                    tint = Color.Unspecified,
-                    modifier = Modifier.size(44.dp)
-                )
-                Column {
-                    Text(time, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                    Text(date, style = MaterialTheme.typography.bodyLarge, color = Color(0xFFD8E8FF))
-                }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Battery percentage
+            Text("84%", style = MaterialTheme.typography.titleMedium, color = Color.Green)
+            Spacer(modifier = Modifier.width(16.dp))
+            // Speed and Range
+            Column(horizontalAlignment = Alignment.End) {
+                Text("$speedKph km/h", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("380 km Range", style = MaterialTheme.typography.titleMedium, color = Color.White)
             }
-            Text(
-                text = "$speedKph km/h",
-                style = MaterialTheme.typography.headlineLarge,
-                color = Color(0xFF9BEBFF).copy(alpha = glow),
-                fontWeight = FontWeight.ExtraBold
-            )
-            IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier.size(72.dp)
-            ) {
-                Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+            Spacer(modifier = Modifier.width(16.dp))
+            // Time and Date
+            Column(horizontalAlignment = Alignment.End) {
+                val currentTime = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date()) }
+                Text(currentTime, style = MaterialTheme.typography.titleMedium, color = Color.White)
+                Text("Nov 15", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Color.White)
             }
         }
     }
 }
 
 @Composable
-private fun BottomDock(
-    selectedDock: String,
+fun BottomDock(
+    selected: String,
     onSelect: (String) -> Unit,
     onOpenDrawer: () -> Unit,
     onOpenStore: () -> Unit,
-    onOpenMusic: () -> Unit
+    onOpenMusic: () -> Unit,
+    onOpenObd: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
-    GlassSurface(modifier = Modifier.fillMaxWidth(), alpha = 0.82f) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            DockIcon(Icons.Rounded.Home, "Home", selectedDock == "Home") { onSelect("Home") }
-            DockIcon(Icons.Rounded.Apps, "Apps", selectedDock == "Apps") {
-                onSelect("Apps")
-                onOpenDrawer()
-            }
-            DockIcon(Icons.Rounded.LibraryMusic, "Music", selectedDock == "Music") {
-                onSelect("Music")
-                onOpenMusic()
-            }
-            DockIcon(Icons.Rounded.Directions, "Navigation", selectedDock == "Navigation") {
-                onSelect("Navigation")
-            }
-            DockIcon(Icons.Rounded.Storefront, "Store", selectedDock == "Store") {
-                onSelect("Store")
-                onOpenStore()
-            }
-        }
-    }
-}
-
-@Composable
-private fun DockIcon(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    var isFocused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (isFocused) 1.12f else 1f, label = "dockScale")
-    val tint by animateColorAsState(
-        targetValue = if (selected || isFocused) Color(0xFF9DEBFF) else Color(0xFFD6E7FF),
-        label = "dockTint"
-    )
-    val cardBrush = if (selected || isFocused) {
-        Brush.linearGradient(listOf(Color(0x334DA3FF), Color(0x44D6DDE8), Color(0x114DA3FF)))
-    } else {
-        Brush.linearGradient(listOf(Color(0x11FFFFFF), Color(0x08D6DDE8)))
-    }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
         modifier = Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .onFocusChanged { isFocused = it.isFocused }
-            .focusable()
-            .clickable(onClick = onClick)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color(0xAA000000))
+            .padding(vertical = 8.dp, horizontal = 16.dp),
+        horizontalArrangement = Arrangement.SpaceAround,
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        DockItem(icon = Icons.Rounded.Apps, label = "Menu", isSelected = selected == "Menu") { onOpenDrawer(); onSelect("Menu") }
+        DockItem(icon = Icons.Rounded.Directions, label = "Navigation", isSelected = selected == "Navigation") { /* TODO: Implement Navigation */ onSelect("Navigation") }
+        DockItem(icon = Icons.Rounded.LibraryMusic, label = "Media", isSelected = selected == "Media") { onOpenMusic(); onSelect("Media") }
+        // Central Voice Assistant Button
         Box(
             modifier = Modifier
-                .shadow(
-                    if (isFocused) 20.dp else 10.dp,
-                    RoundedCornerShape(18.dp),
-                    ambientColor = Color(0x334DA3FF)
-                )
-                .clip(RoundedCornerShape(18.dp))
-                .background(cardBrush)
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+                .clickable { /* TODO: Implement Voice Assistant */ },
+            contentAlignment = Alignment.Center
         ) {
-            Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = label, modifier = Modifier.size(32.dp), tint = tint)
-            }
+            Icon(painterResource(id = R.drawable.ic_mic), contentDescription = "Voice Assistant", tint = Color.White, modifier = Modifier.size(36.dp))
         }
-        Text(label, style = MaterialTheme.typography.labelLarge, color = tint)
+        DockItem(icon = Icons.Rounded.Call, label = "Phone", isSelected = selected == "Phone") { /* TODO: Implement Phone */ onSelect("Phone") }
+        DockItem(icon = painterResource(id = R.drawable.ic_car), label = "Vehicles Status", isSelected = selected == "Vehicles Status") { onOpenObd(); onSelect("Vehicles Status") }
+        DockItem(icon = Icons.Rounded.Storefront, label = "Store", isSelected = selected == "Store") { onOpenStore(); onSelect("Store") }
     }
 }
 
 @Composable
-private fun MusicWidget(
+fun DockItem(icon: ImageVector, label: String, isSelected: Boolean, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        val tint = if (isSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f)
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(32.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = tint)
+    }
+}
+
+// Removed unused widgets from previous implementation
+/*
+@Composable
+fun MusicWidget(
     media: MediaSnapshot,
     onPlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit
-) {
-    val progressPulse = rememberInfiniteTransition(label = "musicProgress")
-    val glow by progressPulse.animateFloat(
-        initialValue = 0.68f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(animation = tween(1600)),
-        label = "musicGlow"
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxHeight()) {
-        Text("Now Playing", style = MaterialTheme.typography.titleLarge, color = Color(0xFFEAF5FF))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(92.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0x334DA3FF), Color(0x2236D6C4), Color(0x119DEBFF))
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (!media.albumArtUri.isNullOrBlank()) {
-                    AsyncImage(
-                        model = media.albumArtUri,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.GraphicEq,
-                        contentDescription = null,
-                        tint = Color(0xFFBFEAFF),
-                        modifier = Modifier.size(40.dp)
-                    )
-                }
-            }
-            Column {
-                Text(media.title ?: "No Media", style = MaterialTheme.typography.titleMedium, color = Color.White)
-                Text(media.artist ?: "Unknown Artist", style = MaterialTheme.typography.bodyLarge, color = Color(0xFFDCEBFF))
-                Text(media.album ?: "Unknown Album", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFBFD5F8))
-            }
-        }
-        val progress = if (media.durationMs > 0) media.positionMs.toFloat() / media.durationMs else 0f
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(CircleShape),
-            color = Color(0xFF8BE9FF).copy(alpha = glow),
-            trackColor = Color(0x33FFFFFF)
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            CircleAction(icon = Icons.Rounded.SkipPrevious, onClick = onSkipPrevious)
-            CircleAction(
-                icon = if (media.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                highlighted = true,
-                onClick = onPlayPause
-            )
-            CircleAction(icon = Icons.Rounded.SkipNext, onClick = onSkipNext)
-            Spacer(modifier = Modifier.width(6.dp))
-            val positionStr = formatTime(media.positionMs)
-            val durationStr = formatTime(media.durationMs)
-            Text("$positionStr / $durationStr", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFD4E7FF))
-        }
-    }
-}
-
-private fun formatTime(ms: Long): String {
-    val totalSeconds = ms / 1000
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return "%02d:%02d".format(minutes, seconds)
-}
+) { /* ... */ }
 
 @Composable
-private fun NavigationWidget() {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Navigation", style = MaterialTheme.typography.titleLarge, color = Color.White)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = Color(0xFF9DEBFF))
-            Text("No active route", style = MaterialTheme.typography.titleMedium, color = Color(0xFFDCEBFF))
-        }
-        Text("Open Google Maps or Waze from Apps / Store", color = Color(0xFFBBD3F5))
-    }
-}
+fun NavigationWidget() { /* ... */ }
 
 @Composable
-private fun AppsQuickPanel(onOpenDrawer: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Quick Apps", style = MaterialTheme.typography.titleLarge, color = Color.White)
-        Text("Swipe pages for Music / Navigation / Apps", color = Color(0xFFCCE1FF))
-        DockIcon(Icons.Rounded.Apps, "Open Drawer", selected = true, onClick = onOpenDrawer)
-    }
-}
+fun AppsQuickPanel(onOpenDrawer: () -> Unit) { /* ... */ }
 
 @Composable
-private fun TripAndObdPanel(
+fun TripAndObdPanel(
     speed: Int,
     avgSpeed: Int,
     distance: Float,
     rpm: Int?,
     coolantTemp: Int?,
     onOpenObd: () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxHeight()) {
-        Text("Trip Computer", style = MaterialTheme.typography.titleLarge, color = Color.White)
-        StatRow("GPS Speed", "$speed km/h", Icons.Rounded.Speed)
-        StatRow("Avg Speed", "$avgSpeed km/h", Icons.AutoMirrored.Rounded.TrendingFlat)
-        StatRow("Distance", "%.1f km".format(distance), Icons.Rounded.Directions)
-        HorizontalDivider(color = Color(0x33D8E8FF), modifier = Modifier.padding(vertical = 4.dp))
-        Text("OBD Live Data", style = MaterialTheme.typography.titleMedium, color = Color(0xFFE6F2FF))
-        StatRow("RPM", "${rpm ?: "--"}", Icons.Rounded.GraphicEq)
-        StatRow("Coolant", "${coolantTemp ?: "--"} C", Icons.Rounded.MyLocation)
-        DockIcon(Icons.Rounded.Speed, "Open Full Dashboard", selected = true, onClick = onOpenObd)
-    }
-}
+) { /* ... */ }
 
 @Composable
-private fun StatRow(label: String, value: String, icon: ImageVector) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(icon, contentDescription = null, tint = Color(0xFF9DEBFF), modifier = Modifier.size(18.dp))
-            Text(label, color = Color(0xFFD7E9FF), style = MaterialTheme.typography.bodyLarge)
-        }
-        Text(value, color = Color.White, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-    }
-}
+private fun StatRow(label: String, value: String, icon: ImageVector) { /* ... */ }
 
 @Composable
 private fun CircleAction(
     icon: ImageVector,
     highlighted: Boolean = false,
     onClick: () -> Unit = {}
-) {
-    var isFocused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (isFocused) 1.18f else 1f, label = "actionScale")
-    val background = if (highlighted || isFocused) {
-        Brush.radialGradient(listOf(Color(0x664DA3FF), Color(0x334DA3FF), Color.Transparent))
-    } else {
-        Brush.radialGradient(listOf(Color(0x22FFFFFF), Color.Transparent))
-    }
-    Box(
-        modifier = Modifier
-            .size(if (highlighted) 54.dp else 48.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .onFocusChanged { isFocused = it.isFocused }
-            .focusable()
-            .clip(CircleShape)
-            .background(background)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
-    }
-}
+) { /* ... */ }
+*/
