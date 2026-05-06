@@ -74,7 +74,8 @@ class BluetoothObdRepository @Inject constructor(
             bluetoothSocket = obdDevice.createRfcommSocketToServiceRecord(uuid)
             bluetoothSocket?.connect()
 
-            bluetoothSocket?.let {\n                obdDeviceConnection = ObdDeviceConnection(it.inputStream, it.outputStream)
+            bluetoothSocket?.let {
+                obdDeviceConnection = ObdDeviceConnection(it.inputStream, it.outputStream)
                 state.value = state.value.copy(connected = true)
                 startPolling()
             }
