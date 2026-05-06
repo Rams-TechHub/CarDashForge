@@ -1,0 +1,59 @@
+package com.qilabs.cardashforge.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.qilabs.cardashforge.domain.model.MediaSnapshot
+import com.qilabs.cardashforge.domain.model.ObdSnapshot
+import com.qilabs.cardashforge.domain.model.TripSnapshot
+import com.qilabs.cardashforge.domain.repository.MediaRepository
+import com.qilabs.cardashforge.domain.repository.ObdRepository
+import com.qilabs.cardashforge.domain.repository.TripRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class HomeViewModel @Inject constructor(
+    tripRepository: TripRepository,
+    private val obdRepository: ObdRepository,
+    private val mediaRepository: MediaRepository
+) : ViewModel() {
+    val tripState: StateFlow<TripSnapshot> = tripRepository.observeTrip()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = TripSnapshot(0, 0f, 0)
+        )
+
+    val obdState: StateFlow<ObdSnapshot> = obdRepository.observeObd()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = ObdSnapshot(null, null, null, null, connected = false)
+        )
+
+    val mediaState: StateFlow<MediaSnapshot> = mediaRepository.observeMedia()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = MediaSnapshot()
+        )
+
+    init {
+        viewModelScope.launch {
+            obdRepository.connect()
+        }
+    }
+
+    fun playPause() {
+        viewModelScope.launch {
+            if (mediaState.value.isPlaying) mediaRepository.pause() else mediaRepository.play()
+        }
+    }
+
+    fun skipToNext() = viewModelScope.launch { mediaRepository.skipToNext() }
+    fun skipToPrevious() = viewModelScope.launch { mediaRepository.skipToPrevious() }
+}

@@ -1,0 +1,48 @@
+package com.qilabs.cardashforge.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.qilabs.cardashforge.data.preferences.AppPreferencesRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class AppSettingsViewModel @Inject constructor(
+    private val preferencesRepository: AppPreferencesRepository
+) : ViewModel() {
+    val darkTheme: StateFlow<Boolean> = preferencesRepository.darkTheme.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = true
+    )
+
+    val clockScreensaver: StateFlow<Boolean> = preferencesRepository.clockScreensaver.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = true
+    )
+
+    val splitRatio: StateFlow<Float> = preferencesRepository.splitRatio.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = 0.5f
+    )
+
+    val homePage: StateFlow<Int> = preferencesRepository.homePage.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = 0
+    )
+
+    fun setDarkTheme(value: Boolean) = viewModelScope.launch { preferencesRepository.setDarkTheme(value) }
+    fun setClockScreensaver(value: Boolean) = viewModelScope.launch {
+        preferencesRepository.setClockScreensaver(value)
+    }
+
+    fun setSplitRatio(value: Float) = viewModelScope.launch { preferencesRepository.setSplitRatio(value) }
+    fun setHomePage(value: Int) = viewModelScope.launch { preferencesRepository.setHomePage(value) }
+}

@@ -1,0 +1,2 @@
+why i cant install dotnet 3.5
+Its extracting, but don't know to where and auto close that extracting window
