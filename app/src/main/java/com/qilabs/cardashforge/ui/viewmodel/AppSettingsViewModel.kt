@@ -38,6 +38,18 @@ class AppSettingsViewModel @Inject constructor(
         initialValue = 0
     )
 
+    val useImperialUnits: StateFlow<Boolean> = preferencesRepository.useImperialUnits.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = false
+    )
+
+    val speedAlertKph: StateFlow<Int> = preferencesRepository.speedAlertKph.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = 0
+    )
+
     fun setDarkTheme(value: Boolean) = viewModelScope.launch { preferencesRepository.setDarkTheme(value) }
     fun setClockScreensaver(value: Boolean) = viewModelScope.launch {
         preferencesRepository.setClockScreensaver(value)
@@ -45,4 +57,6 @@ class AppSettingsViewModel @Inject constructor(
 
     fun setSplitRatio(value: Float) = viewModelScope.launch { preferencesRepository.setSplitRatio(value) }
     fun setHomePage(value: Int) = viewModelScope.launch { preferencesRepository.setHomePage(value) }
+    fun setUseImperialUnits(value: Boolean) = viewModelScope.launch { preferencesRepository.setUseImperialUnits(value) }
+    fun setSpeedAlertKph(value: Int) = viewModelScope.launch { preferencesRepository.setSpeedAlertKph(value) }
 }

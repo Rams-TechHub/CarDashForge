@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.rounded.SearchOff
 import com.qilabs.cardashforge.compat.HeadUnitCompat
 import com.qilabs.cardashforge.domain.model.AppCategory
 import com.qilabs.cardashforge.ui.components.CarGradientBackground
@@ -84,6 +85,37 @@ fun AppDrawerScreen(onBack: () -> Unit, viewModel: AppDrawerViewModel = hiltView
                     .fillMaxWidth()
                     .heightIn(min = 64.dp)
             )
+            if (filtered.isEmpty() && query.isNotBlank()) {
+                GlassSurface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 20.dp),
+                    alpha = 0.7f
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            Icons.Rounded.SearchOff,
+                            contentDescription = null,
+                            tint = Color(0xFF7799BB),
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Text(
+                            "No apps found for \"$query\"",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color(0xFFD7E9FF)
+                        )
+                        Text(
+                            "Try a different search term",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFF9AAECC)
+                        )
+                    }
+                }
+            }
             LazyColumn(modifier = Modifier.padding(top = 14.dp).fillMaxHeight()) {
                 AppCategory.entries.forEach { category ->
                     val categoryApps = grouped[category].orEmpty()

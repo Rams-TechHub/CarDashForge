@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +24,8 @@ class AppPreferencesRepository @Inject constructor(
     val clockScreensaver: Flow<Boolean> = context.dataStore.data.map { it[Keys.ClockScreensaver] ?: true }
     val splitRatio: Flow<Float> = context.dataStore.data.map { it[Keys.SplitRatio] ?: 0.5f }
     val homePage: Flow<Int> = context.dataStore.data.map { it[Keys.HomePage] ?: 0 }
+    val useImperialUnits: Flow<Boolean> = context.dataStore.data.map { it[Keys.UseImperialUnits] ?: false }
+    val speedAlertKph: Flow<Int> = context.dataStore.data.map { it[Keys.SpeedAlertKph] ?: 0 }
 
     suspend fun setDarkTheme(value: Boolean) = context.dataStore.edit { it[Keys.DarkTheme] = value }
     suspend fun setClockScreensaver(value: Boolean) =
@@ -36,10 +39,19 @@ class AppPreferencesRepository @Inject constructor(
         it[Keys.HomePage] = value.coerceIn(0, 2)
     }
 
+    suspend fun setUseImperialUnits(value: Boolean) =
+        context.dataStore.edit { it[Keys.UseImperialUnits] = value }
+
+    suspend fun setSpeedAlertKph(value: Int) =
+        context.dataStore.edit { it[Keys.SpeedAlertKph] = value.coerceIn(0, 300) }
+
     private object Keys {
         val DarkTheme: Preferences.Key<Boolean> = booleanPreferencesKey("dark_theme")
         val ClockScreensaver: Preferences.Key<Boolean> = booleanPreferencesKey("clock_screensaver")
         val SplitRatio: Preferences.Key<Float> = floatPreferencesKey("split_ratio")
         val HomePage: Preferences.Key<Int> = intPreferencesKey("home_page")
+        val UseImperialUnits: Preferences.Key<Boolean> = booleanPreferencesKey("use_imperial_units")
+        val SpeedAlertKph: Preferences.Key<Int> = intPreferencesKey("speed_alert_kph")
+        val ObdDeviceName: Preferences.Key<String> = stringPreferencesKey("obd_device_name")
     }
 }
