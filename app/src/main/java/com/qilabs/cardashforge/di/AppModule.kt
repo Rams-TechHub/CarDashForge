@@ -8,7 +8,10 @@ import com.qilabs.cardashforge.domain.repository.TripRepository
 import com.qilabs.cardashforge.domain.repository.WeatherRepository
 import com.qilabs.cardashforge.data.repository.AndroidAppsRepository
 import com.qilabs.cardashforge.data.repository.BluetoothObdRepository
+import androidx.room.Room
 import com.qilabs.cardashforge.data.repository.LocationTripRepository
+import com.qilabs.cardashforge.data.trip.TripDao
+import com.qilabs.cardashforge.data.trip.TripDatabase
 import com.qilabs.cardashforge.data.repository.MediaSessionRepository
 import com.qilabs.cardashforge.data.repository.OpenWeatherMapRepository
 import dagger.Module
@@ -26,10 +29,26 @@ object AppModule {
     fun provideAppsRepository(@ApplicationContext context: Context): AppsRepository =
         AndroidAppsRepository(context)
 
+    @Singleton
+    @Provides
+    fun provideTripDatabase(@ApplicationContext context: Context): TripDatabase {
+        return Room.databaseBuilder(
+            context,
+            TripDatabase::class.java,
+            "trip_database"
+        ).build()
+    }
+
+    @Singleton
+    @Provides
+    fun provideTripDao(tripDatabase: TripDatabase): TripDao {
+        return tripDatabase.tripDao()
+    }
+
     @Provides
     @Singleton
-    fun provideTripRepository(@ApplicationContext context: Context): TripRepository =
-        LocationTripRepository(context)
+    fun provideTripRepository(@ApplicationContext context: Context, tripDao: TripDao): TripRepository =
+        LocationTripRepository(context, tripDao)
 
     @Provides
     @Singleton

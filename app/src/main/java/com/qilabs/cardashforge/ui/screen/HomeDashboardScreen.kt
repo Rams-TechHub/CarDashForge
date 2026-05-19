@@ -116,6 +116,8 @@ fun HomeDashboardScreen(
     val obd by viewModel.obdState.collectAsStateWithLifecycle()
     val media by viewModel.mediaState.collectAsStateWithLifecycle()
     val weather by viewModel.weatherState.collectAsStateWithLifecycle()
+    val navigationApp by appSettingsViewModel.navigationApp.collectAsStateWithLifecycle()
+    val mediaApp by appSettingsViewModel.mediaApp.collectAsStateWithLifecycle()
     val persistedSplit by appSettingsViewModel.splitRatio.collectAsStateWithLifecycle()
     val persistedPage by appSettingsViewModel.homePage.collectAsStateWithLifecycle()
     val clockScreensaverEnabled by appSettingsViewModel.clockScreensaver.collectAsStateWithLifecycle()
@@ -222,7 +224,14 @@ fun HomeDashboardScreen(
                                 alpha = (1f - (pageOffset * 0.12f)).coerceIn(0.82f, 1f)
                                 scaleX = 1f - (pageOffset * 0.04f)
                                 scaleY = 1f - (pageOffset * 0.04f)
-                            },
+                            }
+                            .then(
+                                if (page == 1 && navigationApp.isNotEmpty())
+                                    Modifier.clickable { HeadUnitCompat.launchApp(context, navigationApp) }
+                                else if (page == 0 && mediaApp.isNotEmpty())
+                                    Modifier.clickable { HeadUnitCompat.launchApp(context, mediaApp) }
+                                else Modifier
+                            ),
                         alpha = 0.78f,
                         glowColor = ambientColor?.copy(alpha = 0.4f) ?: Color(0x334DA3FF)
                     ) {

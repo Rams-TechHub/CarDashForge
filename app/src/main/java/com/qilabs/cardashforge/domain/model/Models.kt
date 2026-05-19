@@ -35,7 +35,9 @@ data class WeatherSnapshot(
 data class TripSnapshot(
     val gpsSpeedKph: Int,
     val distanceKm: Float,
-    val averageSpeedKph: Int
+    val averageSpeedKph: Int,
+    val startTime: Long = 0L,
+    val endTime: Long = 0L
 )
 
 data class ThemeConfig(

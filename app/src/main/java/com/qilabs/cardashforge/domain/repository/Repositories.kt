@@ -13,6 +13,9 @@ interface AppsRepository {
 
 interface TripRepository {
     fun observeTrip(): Flow<TripSnapshot>
+    suspend fun startNewTrip()
+    suspend fun endCurrentTrip()
+    fun observeTripHistory(): Flow<List<TripSnapshot>>
 }
 
 interface ObdRepository {

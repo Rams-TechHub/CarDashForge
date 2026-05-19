@@ -14,6 +14,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,13 +25,20 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.qilabs.cardashforge.domain.model.AppCategory
+import com.qilabs.cardashforge.domain.model.LauncherApp
 import com.qilabs.cardashforge.ui.components.CarGradientBackground
 import com.qilabs.cardashforge.ui.components.GlassSurface
+import com.qilabs.cardashforge.ui.viewmodel.AppDrawerViewModel
 import com.qilabs.cardashforge.ui.viewmodel.AppSettingsViewModel
 import kotlin.math.roundToInt
 
@@ -39,6 +49,12 @@ fun SettingsScreen(onBack: () -> Unit, appSettingsViewModel: AppSettingsViewMode
     val splitRatio by appSettingsViewModel.splitRatio.collectAsStateWithLifecycle()
     val useImperial by appSettingsViewModel.useImperialUnits.collectAsStateWithLifecycle()
     val speedAlert by appSettingsViewModel.speedAlertKph.collectAsStateWithLifecycle()
+    val mediaApp by appSettingsViewModel.mediaApp.collectAsStateWithLifecycle()
+    val navigationApp by appSettingsViewModel.navigationApp.collectAsStateWithLifecycle()
+    val phoneApp by appSettingsViewModel.phoneApp.collectAsStateWithLifecycle()
+
+    val appDrawerViewModel: AppDrawerViewModel = hiltViewModel()
+    val apps by appDrawerViewModel.apps.collectAsStateWithLifecycle()
 
     Box(modifier = Modifier.fillMaxSize()) {
         CarGradientBackground()
@@ -99,7 +115,7 @@ fun SettingsScreen(onBack: () -> Unit, appSettingsViewModel: AppSettingsViewMode
                 }
             }
 
-            // Right panel — Vehicle & Alerts
+            // Right panel — Vehicle, Alerts & Widget Assignments
             GlassSurface(
                 modifier = Modifier
                     .weight(1f)
@@ -133,6 +149,26 @@ fun SettingsScreen(onBack: () -> Unit, appSettingsViewModel: AppSettingsViewMode
                         color = Color(0xFFAAC4E4)
                     )
 
+                    SectionHeader("Widget App Assignments")
+                    AppPickerRow(
+                        label = "Media Widget",
+                        selectedPackage = mediaApp,
+                        apps = apps.filter { it.category == AppCategory.Media || it.category == AppCategory.Other },
+                        onSelect = appSettingsViewModel::setMediaApp
+                    )
+                    AppPickerRow(
+                        label = "Navigation Widget",
+                        selectedPackage = navigationApp,
+                        apps = apps.filter { it.category == AppCategory.Navigation || it.category == AppCategory.Other },
+                        onSelect = appSettingsViewModel::setNavigationApp
+                    )
+                    AppPickerRow(
+                        label = "Phone Widget",
+                        selectedPackage = phoneApp,
+                        apps = apps.filter { it.category == AppCategory.Other },
+                        onSelect = appSettingsViewModel::setPhoneApp
+                    )
+
                     SectionHeader("OBD2")
                     InfoRow("Connection", "Auto-detect paired devices")
                     InfoRow("Supported", "ELM327 Bluetooth adapters")
@@ -142,6 +178,43 @@ fun SettingsScreen(onBack: () -> Unit, appSettingsViewModel: AppSettingsViewMode
                     InfoRow("App", "CarDashForge")
                     InfoRow("Version", "1.0")
                     InfoRow("Theme", "Theme & icon packs coming in Phase 3")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppPickerRow(
+    label: String,
+    selectedPackage: String,
+    apps: List<LauncherApp>,
+    onSelect: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedApp = apps.find { it.packageName == selectedPackage }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Box {
+            Button(onClick = { expanded = true }) {
+                Text(selectedApp?.label ?: "Select App")
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                apps.forEach { app ->
+                    DropdownMenuItem(
+                        text = { Text(app.label) },
+                        onClick = {
+                            onSelect(app.packageName)
+                            expanded = false
+                        }
+                    )
                 }
             }
         }

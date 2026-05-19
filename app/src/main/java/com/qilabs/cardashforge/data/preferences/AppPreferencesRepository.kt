@@ -26,6 +26,9 @@ class AppPreferencesRepository @Inject constructor(
     val homePage: Flow<Int> = context.dataStore.data.map { it[Keys.HomePage] ?: 0 }
     val useImperialUnits: Flow<Boolean> = context.dataStore.data.map { it[Keys.UseImperialUnits] ?: false }
     val speedAlertKph: Flow<Int> = context.dataStore.data.map { it[Keys.SpeedAlertKph] ?: 0 }
+    val mediaApp: Flow<String> = context.dataStore.data.map { it[Keys.MediaApp] ?: "" }
+    val navigationApp: Flow<String> = context.dataStore.data.map { it[Keys.NavigationApp] ?: "" }
+    val phoneApp: Flow<String> = context.dataStore.data.map { it[Keys.PhoneApp] ?: "" }
 
     suspend fun setDarkTheme(value: Boolean) = context.dataStore.edit { it[Keys.DarkTheme] = value }
     suspend fun setClockScreensaver(value: Boolean) =
@@ -45,6 +48,10 @@ class AppPreferencesRepository @Inject constructor(
     suspend fun setSpeedAlertKph(value: Int) =
         context.dataStore.edit { it[Keys.SpeedAlertKph] = value.coerceIn(0, 300) }
 
+    suspend fun setMediaApp(value: String) = context.dataStore.edit { it[Keys.MediaApp] = value }
+    suspend fun setNavigationApp(value: String) = context.dataStore.edit { it[Keys.NavigationApp] = value }
+    suspend fun setPhoneApp(value: String) = context.dataStore.edit { it[Keys.PhoneApp] = value }
+
     private object Keys {
         val DarkTheme: Preferences.Key<Boolean> = booleanPreferencesKey("dark_theme")
         val ClockScreensaver: Preferences.Key<Boolean> = booleanPreferencesKey("clock_screensaver")
@@ -53,5 +60,8 @@ class AppPreferencesRepository @Inject constructor(
         val UseImperialUnits: Preferences.Key<Boolean> = booleanPreferencesKey("use_imperial_units")
         val SpeedAlertKph: Preferences.Key<Int> = intPreferencesKey("speed_alert_kph")
         val ObdDeviceName: Preferences.Key<String> = stringPreferencesKey("obd_device_name")
+        val MediaApp: Preferences.Key<String> = stringPreferencesKey("media_app")
+        val NavigationApp: Preferences.Key<String> = stringPreferencesKey("navigation_app")
+        val PhoneApp: Preferences.Key<String> = stringPreferencesKey("phone_app")
     }
 }
