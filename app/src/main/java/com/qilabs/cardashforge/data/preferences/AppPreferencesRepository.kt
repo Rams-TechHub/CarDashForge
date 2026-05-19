@@ -24,7 +24,8 @@ class AppPreferencesRepository @Inject constructor(
     val clockScreensaver: Flow<Boolean> = context.dataStore.data.map { it[Keys.ClockScreensaver] ?: true }
     val splitRatio: Flow<Float> = context.dataStore.data.map { it[Keys.SplitRatio] ?: 0.5f }
     val homePage: Flow<Int> = context.dataStore.data.map { it[Keys.HomePage] ?: 0 }
-    val layoutPresets: Flow<String> = context.dataStore.data.map { it[Keys.LayoutPresets] ?: "" }
+    val useImperialUnits: Flow<Boolean> = context.dataStore.data.map { it[Keys.UseImperialUnits] ?: false }
+    val speedAlertKph: Flow<Int> = context.dataStore.data.map { it[Keys.SpeedAlertKph] ?: 0 }
     val mediaApp: Flow<String> = context.dataStore.data.map { it[Keys.MediaApp] ?: "" }
     val navigationApp: Flow<String> = context.dataStore.data.map { it[Keys.NavigationApp] ?: "" }
     val phoneApp: Flow<String> = context.dataStore.data.map { it[Keys.PhoneApp] ?: "" }
@@ -41,7 +42,12 @@ class AppPreferencesRepository @Inject constructor(
         it[Keys.HomePage] = value.coerceIn(0, 2)
     }
 
-    suspend fun setLayoutPresets(value: String) = context.dataStore.edit { it[Keys.LayoutPresets] = value }
+    suspend fun setUseImperialUnits(value: Boolean) =
+        context.dataStore.edit { it[Keys.UseImperialUnits] = value }
+
+    suspend fun setSpeedAlertKph(value: Int) =
+        context.dataStore.edit { it[Keys.SpeedAlertKph] = value.coerceIn(0, 300) }
+
     suspend fun setMediaApp(value: String) = context.dataStore.edit { it[Keys.MediaApp] = value }
     suspend fun setNavigationApp(value: String) = context.dataStore.edit { it[Keys.NavigationApp] = value }
     suspend fun setPhoneApp(value: String) = context.dataStore.edit { it[Keys.PhoneApp] = value }
@@ -51,7 +57,9 @@ class AppPreferencesRepository @Inject constructor(
         val ClockScreensaver: Preferences.Key<Boolean> = booleanPreferencesKey("clock_screensaver")
         val SplitRatio: Preferences.Key<Float> = floatPreferencesKey("split_ratio")
         val HomePage: Preferences.Key<Int> = intPreferencesKey("home_page")
-        val LayoutPresets: Preferences.Key<String> = stringPreferencesKey("layout_presets")
+        val UseImperialUnits: Preferences.Key<Boolean> = booleanPreferencesKey("use_imperial_units")
+        val SpeedAlertKph: Preferences.Key<Int> = intPreferencesKey("speed_alert_kph")
+        val ObdDeviceName: Preferences.Key<String> = stringPreferencesKey("obd_device_name")
         val MediaApp: Preferences.Key<String> = stringPreferencesKey("media_app")
         val NavigationApp: Preferences.Key<String> = stringPreferencesKey("navigation_app")
         val PhoneApp: Preferences.Key<String> = stringPreferencesKey("phone_app")

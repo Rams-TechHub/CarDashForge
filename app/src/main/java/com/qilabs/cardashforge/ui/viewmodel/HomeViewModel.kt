@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.qilabs.cardashforge.domain.model.MediaSnapshot
 import com.qilabs.cardashforge.domain.model.ObdSnapshot
 import com.qilabs.cardashforge.domain.model.TripSnapshot
+import com.qilabs.cardashforge.domain.model.WeatherSnapshot
 import com.qilabs.cardashforge.domain.repository.MediaRepository
 import com.qilabs.cardashforge.domain.repository.ObdRepository
 import com.qilabs.cardashforge.domain.repository.TripRepository
+import com.qilabs.cardashforge.domain.repository.WeatherRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,8 +21,10 @@ import javax.inject.Inject
 class HomeViewModel @Inject constructor(
     private val tripRepository: TripRepository,
     private val obdRepository: ObdRepository,
-    private val mediaRepository: MediaRepository
+    private val mediaRepository: MediaRepository,
+    private val weatherRepository: WeatherRepository
 ) : ViewModel() {
+
     val tripState: StateFlow<TripSnapshot> = tripRepository.observeTrip()
         .stateIn(
             scope = viewModelScope,
@@ -42,6 +46,13 @@ class HomeViewModel @Inject constructor(
             initialValue = MediaSnapshot()
         )
 
+    val weatherState: StateFlow<WeatherSnapshot?> = weatherRepository.observeWeather()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
+
     val tripHistory: StateFlow<List<TripSnapshot>> = tripRepository.observeTripHistory()
         .stateIn(
             scope = viewModelScope,
@@ -50,29 +61,22 @@ class HomeViewModel @Inject constructor(
         )
 
     init {
-        viewModelScope.launch {
-            obdRepository.connect()
-            tripRepository.startNewTrip() // Start a new trip when the app launches
-        }
+        viewModelScope.launch { obdRepository.connect() }
+        viewModelScope.launch { weatherRepository.refresh() }
+        viewModelScope.launch { tripRepository.startNewTrip() }
     }
 
-    fun startNewTrip() {
-        viewModelScope.launch {
-            tripRepository.startNewTrip()
-        }
-    }
+    fun startNewTrip() = viewModelScope.launch { tripRepository.startNewTrip() }
 
-    fun endCurrentTrip() {
-        viewModelScope.launch {
-            tripRepository.endCurrentTrip()
-        }
-    }
+    fun endCurrentTrip() = viewModelScope.launch { tripRepository.endCurrentTrip() }
 
     fun playPause() {
         viewModelScope.launch {
             if (mediaState.value.isPlaying) mediaRepository.pause() else mediaRepository.play()
         }
     }
+
+    fun reconnectObd() = viewModelScope.launch { obdRepository.connect() }
 
     fun skipToNext() = viewModelScope.launch { mediaRepository.skipToNext() }
     fun skipToPrevious() = viewModelScope.launch { mediaRepository.skipToPrevious() }

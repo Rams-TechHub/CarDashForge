@@ -1,28 +1,27 @@
 package com.qilabs.cardashforge.data.repository
 
 import android.annotation.SuppressLint
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
-import com.github.eltonvs.obd.command.engine.RPMCommand
-import com.github.eltonvs.obd.command.engine.SpeedCommand
-import com.github.eltonvs.obd.command.temperature.EngineCoolantTemperatureCommand
-import com.github.eltonvs.obd.command.fuel.FuelLevelCommand
-import com.github.eltonvs.obd.connection.ObdDeviceConnection
 import com.qilabs.cardashforge.domain.model.ObdSnapshot
 import com.qilabs.cardashforge.domain.repository.ObdRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.BufferedReader
 import java.io.IOException
+import java.io.InputStreamReader
+import java.io.OutputStream
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,99 +31,153 @@ class BluetoothObdRepository @Inject constructor(
     @ApplicationContext private val context: Context
 ) : ObdRepository {
 
-    private val state = MutableStateFlow(
-        ObdSnapshot(
-            speedKph = null,
-            rpm = null,
-            coolantTempC = null,
-            fuelLevelPercent = null,
-            connected = false
-        )
+    companion object {
+        private val SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+        private val OBD_KEYWORDS = listOf("obd", "elm", "vgate", "veepeak", "konnwei", "obdlink", "scan")
+        private const val OVERHEAT_C = 105
+        private const val FUEL_LOW_PCT = 10
+    }
+
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val _state = MutableStateFlow(
+        ObdSnapshot(null, null, null, null, connected = false)
     )
+    override fun observeObd(): Flow<ObdSnapshot> = _state.asStateFlow()
 
-    private var bluetoothSocket: BluetoothSocket? = null
-    private var obdDeviceConnection: ObdDeviceConnection? = null
-    private var pollingJob: Job? = null
-
-    override fun observeObd(): Flow<ObdSnapshot> = state.asStateFlow()
+    private var connectionJob: Job? = null
 
     @SuppressLint("MissingPermission")
     override suspend fun connect() {
-        val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-        val adapter = manager?.adapter
-
+        connectionJob?.cancel()
+        val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
         if (adapter == null || !adapter.isEnabled) {
-            state.value = state.value.copy(connected = false)
+            _state.value = _state.value.copy(connected = false)
             return
         }
-
-        // For simplicity, we'll try to connect to the first paired device that looks like an OBD device.
-        // In a real app, you'd have a UI to select a device.
-        val pairedDevices: Set<BluetoothDevice>? = adapter.bondedDevices
-        val obdDevice: BluetoothDevice? = pairedDevices?.firstOrNull { it.name.contains("OBD", ignoreCase = true) }
-
-        if (obdDevice == null) {
-            state.value = state.value.copy(connected = false)
-            return
-        }
-
-        try {
-            // Standard Serial Port Profile (SPP) UUID
-            val uuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
-            bluetoothSocket = obdDevice.createRfcommSocketToServiceRecord(uuid)
-            bluetoothSocket?.connect()
-
-            bluetoothSocket?.let {
-                obdDeviceConnection = ObdDeviceConnection(it.inputStream, it.outputStream)
-                state.value = state.value.copy(connected = true)
-                startPolling()
+        val device = adapter.bondedDevices
+            ?.firstOrNull { d -> OBD_KEYWORDS.any { kw -> d.name?.lowercase()?.contains(kw) == true } }
+            ?: run {
+                _state.value = _state.value.copy(connected = false)
+                return
             }
-        } catch (e: IOException) {
-            e.printStackTrace()
-            disconnect()
+
+        val deviceAddress = device.address
+        connectionJob = scope.launch {
+            var backoffMs = 2_000L
+            while (true) {
+                try {
+                    runObdSession(deviceAddress)
+                    backoffMs = 2_000L
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    _state.value = _state.value.copy(connected = false)
+                    delay(backoffMs)
+                    backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
+                }
+            }
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun runObdSession(address: String) = withContext(Dispatchers.IO) {
+        val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+            ?: throw IOException("No Bluetooth adapter")
+        val socket: BluetoothSocket = adapter.getRemoteDevice(address)
+            .createRfcommSocketToServiceRecord(SPP_UUID)
+        try {
+            adapter.cancelDiscovery()
+            socket.connect()
+            val reader = BufferedReader(InputStreamReader(socket.inputStream))
+            val writer = socket.outputStream
+            initElm327(writer, reader)
+            pollLoop(writer, reader)
+        } finally {
+            runCatching { socket.close() }
+        }
+    }
+
+    private suspend fun pollLoop(writer: OutputStream, reader: BufferedReader) {
+        while (true) {
+            val speed = queryOneByte(writer, reader, "010D")
+            val rpmPair = queryTwoBytes(writer, reader, "010C")
+            val coolantRaw = queryOneByte(writer, reader, "0105")
+            val fuelRaw = queryOneByte(writer, reader, "012F")
+
+            val rpm = rpmPair?.let { (a, b) -> (a * 256 + b) / 4 }
+            val coolant = coolantRaw?.let { it - 40 }
+            val fuel = fuelRaw?.let { it * 100 / 255 }
+
+            _state.value = ObdSnapshot(
+                speedKph = speed,
+                rpm = rpm,
+                coolantTempC = coolant,
+                fuelLevelPercent = fuel,
+                connected = true,
+                engineOverheat = coolant != null && coolant > OVERHEAT_C,
+                fuelLow = fuel != null && fuel < FUEL_LOW_PCT
+            )
+            delay(1_000L)
+        }
+    }
+
+    private fun initElm327(writer: OutputStream, reader: BufferedReader) {
+        val cmds = listOf("ATZ\r", "ATE0\r", "ATL0\r", "ATH0\r", "ATSP0\r")
+        for ((i, cmd) in cmds.withIndex()) {
+            writer.write(cmd.toByteArray())
+            writer.flush()
+            readUntilPrompt(reader, timeoutMs = if (i == 0) 2_000L else 600L)
+        }
+    }
+
+    private fun queryOneByte(writer: OutputStream, reader: BufferedReader, pid: String): Int? {
+        writer.write("$pid\r".toByteArray())
+        writer.flush()
+        val response = readUntilPrompt(reader)
+        val pidCode = pid.substring(2, 4).uppercase()
+        val marker = "41 $pidCode"
+        val line = response.lines()
+            .firstOrNull { it.trim().uppercase().contains(marker) } ?: return null
+        return line.trim().uppercase()
+            .substringAfter(marker).trim()
+            .split("\\s+".toRegex())
+            .firstOrNull()
+            ?.toIntOrNull(16)
+    }
+
+    private fun queryTwoBytes(writer: OutputStream, reader: BufferedReader, pid: String): Pair<Int, Int>? {
+        writer.write("$pid\r".toByteArray())
+        writer.flush()
+        val response = readUntilPrompt(reader)
+        val pidCode = pid.substring(2, 4).uppercase()
+        val marker = "41 $pidCode"
+        val line = response.lines()
+            .firstOrNull { it.trim().uppercase().contains(marker) } ?: return null
+        val parts = line.trim().uppercase().substringAfter(marker).trim()
+            .split("\\s+".toRegex())
+        val a = parts.getOrNull(0)?.toIntOrNull(16) ?: return null
+        val b = parts.getOrNull(1)?.toIntOrNull(16) ?: return null
+        return Pair(a, b)
+    }
+
+    private fun readUntilPrompt(reader: BufferedReader, timeoutMs: Long = 1_000L): String {
+        val sb = StringBuilder()
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (reader.ready()) {
+                val c = reader.read()
+                if (c == -1 || c.toChar() == '>') break
+                sb.append(c.toChar())
+            } else {
+                Thread.sleep(10)
+            }
+        }
+        return sb.toString()
     }
 
     override suspend fun disconnect() {
-        pollingJob?.cancel()
-        try {
-            bluetoothSocket?.close()
-        } catch (e: IOException) {
-            e.printStackTrace()
-        } finally {
-            bluetoothSocket = null
-            obdDeviceConnection = null
-            state.value = ObdSnapshot(
-                speedKph = null,
-                rpm = null,
-                coolantTempC = null,
-                fuelLevelPercent = null,
-                connected = false
-            )
-        }
-    }
-
-    private fun startPolling() {
-        pollingJob = CoroutineScope(Dispatchers.IO).launch {
-            while (pollingJob?.isActive == true) {
-                try {
-                    val speed = obdDeviceConnection?.run(SpeedCommand())?.valueToDouble()
-                    val rpm = obdDeviceConnection?.run(RPMCommand())?.valueToDouble()
-                    val coolantTemp = obdDeviceConnection?.run(EngineCoolantTemperatureCommand())?.valueToDouble()
-                    val fuelLevel = obdDeviceConnection?.run(FuelLevelCommand())?.valueToDouble()
-
-                    state.value = state.value.copy(
-                        speedKph = speed?.toInt(),
-                        rpm = rpm?.toInt(),
-                        coolantTempC = coolantTemp?.toInt(),
-                        fuelLevelPercent = fuelLevel?.toInt()
-                    )
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    disconnect()
-                }
-                delay(1000L) // Poll every 1 second
-            }
-        }
+        connectionJob?.cancel()
+        connectionJob = null
+        _state.value = _state.value.copy(connected = false)
     }
 }

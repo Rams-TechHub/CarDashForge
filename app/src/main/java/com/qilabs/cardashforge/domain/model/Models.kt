@@ -20,7 +20,16 @@ data class ObdSnapshot(
     val rpm: Int?,
     val coolantTempC: Int?,
     val fuelLevelPercent: Int?,
-    val connected: Boolean
+    val connected: Boolean,
+    val engineOverheat: Boolean = false,
+    val fuelLow: Boolean = false
+)
+
+data class WeatherSnapshot(
+    val tempC: Int,
+    val conditionText: String,
+    val iconUrl: String,
+    val cityName: String
 )
 
 data class TripSnapshot(
