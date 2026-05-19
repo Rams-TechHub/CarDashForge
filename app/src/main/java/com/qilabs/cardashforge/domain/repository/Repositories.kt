@@ -4,6 +4,7 @@ import com.qilabs.cardashforge.domain.model.LauncherApp
 import com.qilabs.cardashforge.domain.model.MediaSnapshot
 import com.qilabs.cardashforge.domain.model.ObdSnapshot
 import com.qilabs.cardashforge.domain.model.TripSnapshot
+import com.qilabs.cardashforge.domain.model.WeatherSnapshot
 import kotlinx.coroutines.flow.Flow
 
 interface AppsRepository {
@@ -27,4 +28,9 @@ interface MediaRepository {
     suspend fun skipToNext()
     suspend fun skipToPrevious()
     suspend fun seekTo(positionMs: Long)
+}
+
+interface WeatherRepository {
+    fun observeWeather(): Flow<WeatherSnapshot?>
+    suspend fun refresh()
 }

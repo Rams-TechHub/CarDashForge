@@ -9,78 +9,153 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qilabs.cardashforge.ui.components.CarGradientBackground
 import com.qilabs.cardashforge.ui.components.GlassSurface
 import com.qilabs.cardashforge.ui.viewmodel.AppSettingsViewModel
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, appSettingsViewModel: AppSettingsViewModel) {
     val clockScreensaver by appSettingsViewModel.clockScreensaver.collectAsStateWithLifecycle()
     val darkTheme by appSettingsViewModel.darkTheme.collectAsStateWithLifecycle()
     val splitRatio by appSettingsViewModel.splitRatio.collectAsStateWithLifecycle()
+    val useImperial by appSettingsViewModel.useImperialUnits.collectAsStateWithLifecycle()
+    val speedAlert by appSettingsViewModel.speedAlertKph.collectAsStateWithLifecycle()
 
     Box(modifier = Modifier.fillMaxSize()) {
         CarGradientBackground()
-        GlassSurface(
+        Row(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(20.dp),
-            alpha = 0.8f
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                }
-                Text("Settings", style = MaterialTheme.typography.titleLarge)
-                Icon(Icons.Rounded.Tune, contentDescription = null)
-            }
-            SettingRow("Enable dark theme", darkTheme, appSettingsViewModel::setDarkTheme)
-            SettingRow(
-                "Clock screensaver on idle",
-                clockScreensaver,
-                appSettingsViewModel::setClockScreensaver
-            )
-            Text(
-                text = "Split Screen Ratio",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-            Slider(
-                value = splitRatio,
-                onValueChange = appSettingsViewModel::setSplitRatio,
-                valueRange = 0.4f..0.6f,
+            // Left panel — Display & Interface
+            GlassSurface(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 64.dp)
-            )
-            Text(
-                text = "Theme presets, icon packs, and layout grids are ready for next premium iteration.",
-                modifier = Modifier.padding(top = 16.dp),
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Text(
-                text = "Current Ratio: ${"%.2f".format(splitRatio)}",
-                style = MaterialTheme.typography.bodyLarge
-            )
+                    .weight(1f)
+                    .fillMaxHeight(),
+                alpha = 0.8f
+            ) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                        }
+                        Text("Settings", style = MaterialTheme.typography.titleLarge)
+                        Icon(Icons.Rounded.Tune, contentDescription = null)
+                    }
+
+                    SectionHeader("Display")
+                    SettingRow("Dark theme", darkTheme, appSettingsViewModel::setDarkTheme)
+                    SettingRow("Clock screensaver on idle", clockScreensaver, appSettingsViewModel::setClockScreensaver)
+
+                    SectionHeader("Units")
+                    SettingRow(
+                        label = "Use imperial units (mph, °F)",
+                        checked = useImperial,
+                        onCheckedChange = appSettingsViewModel::setUseImperialUnits
+                    )
+
+                    SectionHeader("Layout")
+                    Text(
+                        text = "Split ratio: ${"%.0f".format(splitRatio * 100)}% / ${"%.0f".format((1f - splitRatio) * 100)}%",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                    Slider(
+                        value = splitRatio,
+                        onValueChange = appSettingsViewModel::setSplitRatio,
+                        valueRange = 0.4f..0.6f,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                    )
+                }
+            }
+
+            // Right panel — Vehicle & Alerts
+            GlassSurface(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                alpha = 0.8f
+            ) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    SectionHeader("Speed Alert")
+                    Text(
+                        text = if (speedAlert == 0) "Speed alert: disabled"
+                               else "Alert at: $speedAlert km/h",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                    Slider(
+                        value = speedAlert.toFloat(),
+                        onValueChange = { appSettingsViewModel.setSpeedAlertKph(it.roundToInt()) },
+                        valueRange = 0f..200f,
+                        steps = 19,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                    )
+                    Text(
+                        text = if (speedAlert == 0) "Move slider to enable speed warning"
+                               else "Warning activates above $speedAlert km/h",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFFAAC4E4)
+                    )
+
+                    SectionHeader("OBD2")
+                    InfoRow("Connection", "Auto-detect paired devices")
+                    InfoRow("Supported", "ELM327 Bluetooth adapters")
+                    InfoRow("Protocol", "ISO 15765-4 CAN (auto)")
+
+                    SectionHeader("About")
+                    InfoRow("App", "CarDashForge")
+                    InfoRow("Version", "1.0")
+                    InfoRow("Theme", "Theme & icon packs coming in Phase 3")
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title.uppercase(),
+        style = MaterialTheme.typography.labelLarge,
+        color = Color(0xFF7AAACF),
+        modifier = Modifier.padding(top = 16.dp, bottom = 2.dp)
+    )
 }
 
 @Composable
@@ -88,10 +163,24 @@ private fun SettingRow(label: String, checked: Boolean, onCheckedChange: (Boolea
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = Color(0xFFD7E9FF))
+        Text(value, style = MaterialTheme.typography.bodyLarge, color = Color(0xFF9DEBFF))
     }
 }

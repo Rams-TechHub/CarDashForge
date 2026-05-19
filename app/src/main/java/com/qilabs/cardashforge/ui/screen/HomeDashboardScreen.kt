@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
@@ -32,13 +33,17 @@ import androidx.compose.material.icons.rounded.Directions
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.WbCloudy
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,11 +54,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
@@ -69,11 +72,15 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import coil3.compose.rememberAsyncImagePainter
 import com.qilabs.cardashforge.R
 
+import com.qilabs.cardashforge.compat.HeadUnitCompat
+import com.qilabs.cardashforge.domain.model.MediaSnapshot
+import com.qilabs.cardashforge.domain.model.ObdSnapshot
+import com.qilabs.cardashforge.domain.model.WeatherSnapshot
 import com.qilabs.cardashforge.ui.components.CarGradientBackground
 import com.qilabs.cardashforge.ui.components.GlassSurface
+import com.qilabs.cardashforge.ui.util.toDisplaySpeed
 import com.qilabs.cardashforge.ui.viewmodel.AppSettingsViewModel
 import com.qilabs.cardashforge.ui.viewmodel.HomeViewModel
 import kotlinx.coroutines.launch
@@ -87,7 +94,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.palette.graphics.Palette
 import coil3.ImageLoader
@@ -95,7 +101,6 @@ import coil3.toBitmap
 import coil3.request.allowHardware
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import com.qilabs.cardashforge.domain.model.MediaSnapshot
 
 @Composable
 fun HomeDashboardScreen(
@@ -110,17 +115,39 @@ fun HomeDashboardScreen(
     val trip by viewModel.tripState.collectAsStateWithLifecycle()
     val obd by viewModel.obdState.collectAsStateWithLifecycle()
     val media by viewModel.mediaState.collectAsStateWithLifecycle()
+    val weather by viewModel.weatherState.collectAsStateWithLifecycle()
     val persistedSplit by appSettingsViewModel.splitRatio.collectAsStateWithLifecycle()
     val persistedPage by appSettingsViewModel.homePage.collectAsStateWithLifecycle()
+    val clockScreensaverEnabled by appSettingsViewModel.clockScreensaver.collectAsStateWithLifecycle()
+    val useImperial by appSettingsViewModel.useImperialUnits.collectAsStateWithLifecycle()
+    val speedAlert by appSettingsViewModel.speedAlertKph.collectAsStateWithLifecycle()
+
     var leftPanelWeight by remember(persistedSplit) { mutableFloatStateOf(persistedSplit) }
     val animatedWeight by animateFloatAsState(targetValue = leftPanelWeight, label = "split")
     var selectedDock by remember { mutableStateOf("Home") }
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = persistedPage, pageCount = { 3 })
-    
+
     val context = LocalContext.current
     var ambientColor by remember { mutableStateOf<Color?>(null) }
-    
+
+    // Screensaver state
+    var showScreensaver by remember { mutableStateOf(false) }
+    var lastInteractionMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(clockScreensaverEnabled) {
+        if (!clockScreensaverEnabled) {
+            showScreensaver = false
+            return@LaunchedEffect
+        }
+        while (true) {
+            delay(5_000L)
+            if (System.currentTimeMillis() - lastInteractionMs >= 60_000L) {
+                showScreensaver = true
+            }
+        }
+    }
+
     LaunchedEffect(media.albumArtUri) {
         if (!media.albumArtUri.isNullOrBlank()) {
             val loader = ImageLoader(context)
@@ -143,9 +170,22 @@ fun HomeDashboardScreen(
 
     LaunchedEffect(pagerState.currentPage) {
         appSettingsViewModel.setHomePage(pagerState.currentPage)
+        lastInteractionMs = System.currentTimeMillis()
+        showScreensaver = false
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        lastInteractionMs = System.currentTimeMillis()
+                        showScreensaver = false
+                    }
+                )
+            }
+    ) {
         CarGradientBackground(
             speedKph = obd.speedKph ?: trip.gpsSpeedKph,
             ambientColor = ambientColor
@@ -157,6 +197,8 @@ fun HomeDashboardScreen(
         ) {
             TopStatusBar(
                 speedKph = obd.speedKph ?: trip.gpsSpeedKph,
+                useImperial = useImperial,
+                speedAlertKph = speedAlert,
                 onOpenSettings = onOpenSettings
             )
             Spacer(modifier = Modifier.height(14.dp))
@@ -206,6 +248,7 @@ fun HomeDashboardScreen(
                                         leftPanelWeight =
                                             (leftPanelWeight + (dragAmount.x / 1000f)).coerceIn(0.4f, 0.6f)
                                         appSettingsViewModel.setSplitRatio(leftPanelWeight)
+                                        lastInteractionMs = System.currentTimeMillis()
                                     }
                                 }
                             }
@@ -227,6 +270,9 @@ fun HomeDashboardScreen(
                             distance = trip.distanceKm,
                             rpm = obd.rpm,
                             coolantTemp = obd.coolantTempC,
+                            obd = obd,
+                            weather = weather,
+                            useImperial = useImperial,
                             onOpenObd = onOpenObd
                         )
                     }
@@ -235,17 +281,38 @@ fun HomeDashboardScreen(
             Spacer(modifier = Modifier.height(16.dp))
             BottomDock(
                 selectedDock = selectedDock,
-                onSelect = { selectedDock = it },
+                onSelect = {
+                    selectedDock = it
+                    lastInteractionMs = System.currentTimeMillis()
+                    showScreensaver = false
+                },
                 onOpenDrawer = onOpenDrawer,
                 onOpenStore = onOpenStore,
                 onOpenMusic = onOpenMusic
+            )
+        }
+
+        // Screensaver overlay
+        if (showScreensaver) {
+            ClockScreensaverScreen(
+                speedKph = obd.speedKph ?: trip.gpsSpeedKph,
+                distanceKm = trip.distanceKm,
+                onDismiss = {
+                    showScreensaver = false
+                    lastInteractionMs = System.currentTimeMillis()
+                }
             )
         }
     }
 }
 
 @Composable
-private fun TopStatusBar(speedKph: Int, onOpenSettings: () -> Unit) {
+private fun TopStatusBar(
+    speedKph: Int,
+    useImperial: Boolean,
+    speedAlertKph: Int,
+    onOpenSettings: () -> Unit
+) {
     var now by remember { mutableStateOf(Date()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -262,7 +329,17 @@ private fun TopStatusBar(speedKph: Int, onOpenSettings: () -> Unit) {
         animationSpec = infiniteRepeatable(animation = tween(1300)),
         label = "speedAlpha"
     )
-    GlassSurface(modifier = Modifier.fillMaxWidth(), alpha = 0.8f) {
+    val isOverSpeed = speedAlertKph > 0 && speedKph > speedAlertKph
+    val speedColor by animateColorAsState(
+        targetValue = if (isOverSpeed) Color(0xFFFF6B6B).copy(alpha = glow)
+                      else Color(0xFF9BEBFF).copy(alpha = glow),
+        label = "speedColor"
+    )
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        alpha = 0.8f,
+        glowColor = if (isOverSpeed) Color(0x55FF4444) else Color(0x334DA3FF)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -280,12 +357,21 @@ private fun TopStatusBar(speedKph: Int, onOpenSettings: () -> Unit) {
                     Text(date, style = MaterialTheme.typography.bodyLarge, color = Color(0xFFD8E8FF))
                 }
             }
-            Text(
-                text = "$speedKph km/h",
-                style = MaterialTheme.typography.headlineLarge,
-                color = Color(0xFF9BEBFF).copy(alpha = glow),
-                fontWeight = FontWeight.ExtraBold
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = speedKph.toDisplaySpeed(useImperial),
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = speedColor,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                if (isOverSpeed) {
+                    Text(
+                        text = "SPEED LIMIT",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color(0xFFFF8888)
+                    )
+                }
+            }
             IconButton(
                 onClick = onOpenSettings,
                 modifier = Modifier.size(72.dp)
@@ -460,13 +546,88 @@ private fun formatTime(ms: Long): String {
 
 @Composable
 private fun NavigationWidget() {
+    val context = LocalContext.current
+    val navApps = remember {
+        listOf(
+            Triple("Maps", "com.google.android.apps.maps", Icons.Rounded.Map),
+            Triple("Waze", "com.waze", Icons.Rounded.Directions),
+            Triple("OsmAnd", "net.osmand", Icons.Rounded.MyLocation)
+        )
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Navigation", style = MaterialTheme.typography.titleLarge, color = Color.White)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = Color(0xFF9DEBFF))
-            Text("No active route", style = MaterialTheme.typography.titleMedium, color = Color(0xFFDCEBFF))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            navApps.forEach { (name, pkg, icon) ->
+                val installed = remember(pkg) {
+                    context.packageManager.getLaunchIntentForPackage(pkg) != null
+                }
+                NavAppButton(
+                    label = name,
+                    icon = icon,
+                    installed = installed,
+                    onClick = {
+                        if (installed) {
+                            HeadUnitCompat.launchApp(context, pkg)
+                        } else {
+                            HeadUnitCompat.openPlayStore(context, pkg)
+                        }
+                    }
+                )
+            }
         }
-        Text("Open Google Maps or Waze from Apps / Store", color = Color(0xFFBBD3F5))
+        Text(
+            text = "Tap installed apps to launch · Tap others to install",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color(0xFFBBD3F5)
+        )
+    }
+}
+
+@Composable
+private fun NavAppButton(
+    label: String,
+    icon: ImageVector,
+    installed: Boolean,
+    onClick: () -> Unit
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (isFocused) 1.08f else 1f, label = "navScale")
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .onFocusChanged { isFocused = it.isFocused }
+            .focusable()
+            .shadow(if (isFocused) 16.dp else 6.dp, RoundedCornerShape(16.dp), ambientColor = Color(0x334DA3FF))
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (installed) Brush.linearGradient(listOf(Color(0x554DA3FF), Color(0x3336D6C4)))
+                else Brush.linearGradient(listOf(Color(0x22FFFFFF), Color(0x11FFFFFF)))
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp)
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = if (installed) Color(0xFF9DEBFF) else Color(0xFF668899),
+            modifier = Modifier.size(32.dp)
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (installed) Color.White else Color(0xFF668899)
+        )
+        Text(
+            text = if (installed) "installed" else "get",
+            style = MaterialTheme.typography.labelLarge,
+            color = if (installed) Color(0xFF4ADE80) else Color(0xFFFF8844)
+        )
     }
 }
 
@@ -486,18 +647,120 @@ private fun TripAndObdPanel(
     distance: Float,
     rpm: Int?,
     coolantTemp: Int?,
+    obd: ObdSnapshot,
+    weather: WeatherSnapshot?,
+    useImperial: Boolean,
     onOpenObd: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxHeight()) {
         Text("Trip Computer", style = MaterialTheme.typography.titleLarge, color = Color.White)
-        StatRow("GPS Speed", "$speed km/h", Icons.Rounded.Speed)
-        StatRow("Avg Speed", "$avgSpeed km/h", Icons.AutoMirrored.Rounded.TrendingFlat)
+        StatRow("GPS Speed", speed.toDisplaySpeed(useImperial), Icons.Rounded.Speed)
+        StatRow("Avg Speed", avgSpeed.toDisplaySpeed(useImperial), Icons.AutoMirrored.Rounded.TrendingFlat)
         StatRow("Distance", "%.1f km".format(distance), Icons.Rounded.Directions)
         HorizontalDivider(color = Color(0x33D8E8FF), modifier = Modifier.padding(vertical = 4.dp))
         Text("OBD Live Data", style = MaterialTheme.typography.titleMedium, color = Color(0xFFE6F2FF))
         StatRow("RPM", "${rpm ?: "--"}", Icons.Rounded.GraphicEq)
-        StatRow("Coolant", "${coolantTemp ?: "--"} C", Icons.Rounded.MyLocation)
-        DockIcon(Icons.Rounded.Speed, "Open Full Dashboard", selected = true, onClick = onOpenObd)
+        StatRow("Coolant", "${coolantTemp ?: "--"} °C", Icons.Rounded.MyLocation)
+
+        // OBD alert banner
+        if (obd.engineOverheat || obd.fuelLow) {
+            ObdAlertBanner(obd)
+        }
+
+        // Weather widget
+        WeatherWidget(weather)
+
+        DockIcon(Icons.Rounded.Speed, "Full OBD", selected = true, onClick = onOpenObd)
+    }
+}
+
+@Composable
+private fun ObdAlertBanner(obd: ObdSnapshot) {
+    val pulse = rememberInfiniteTransition(label = "alertPulse")
+    val alpha by pulse.animateFloat(
+        initialValue = 0.75f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(700)),
+        label = "alertAlpha"
+    )
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        alpha = 0.9f,
+        glowColor = Color(0x55FF4444)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Rounded.Warning,
+                contentDescription = null,
+                tint = Color(0xFFFF5555).copy(alpha = alpha),
+                modifier = Modifier.size(22.dp)
+            )
+            Column {
+                if (obd.engineOverheat) {
+                    Text(
+                        "ENGINE HOT — ${obd.coolantTempC}°C",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color(0xFFFF8888).copy(alpha = alpha),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                if (obd.fuelLow) {
+                    Text(
+                        "FUEL LOW — ${obd.fuelLevelPercent}%",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color(0xFFFFAA55).copy(alpha = alpha),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeatherWidget(weather: WeatherSnapshot?) {
+    GlassSurface(modifier = Modifier.fillMaxWidth(), alpha = 0.7f) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (weather != null && weather.iconUrl.isNotBlank()) {
+                AsyncImage(
+                    model = weather.iconUrl,
+                    contentDescription = weather.conditionText,
+                    modifier = Modifier.size(40.dp)
+                )
+            } else {
+                Icon(
+                    Icons.Rounded.WbCloudy,
+                    contentDescription = null,
+                    tint = Color(0xFF7799BB),
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Column {
+                if (weather != null) {
+                    Text(
+                        text = "${weather.tempC}°C  ${weather.cityName}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color.White
+                    )
+                    Text(
+                        text = weather.conditionText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFFBBD3F5)
+                    )
+                } else {
+                    Text(
+                        text = "Weather unavailable",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFF7799BB)
+                    )
+                }
+            }
+        }
     }
 }
 
