@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WbCloudy
@@ -661,8 +662,23 @@ private fun TripAndObdPanel(
     useImperial: Boolean,
     onOpenObd: () -> Unit
 ) {
+    var gpsSignalLost by remember { mutableStateOf(false) }
+    LaunchedEffect(speed, distance) {
+        if (speed == 0 && distance == 0f) {
+            delay(10_000L)
+            gpsSignalLost = true
+        } else {
+            gpsSignalLost = false
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxHeight()) {
         Text("Trip Computer", style = MaterialTheme.typography.titleLarge, color = Color.White)
+
+        if (gpsSignalLost) {
+            GpsSignalLostBanner()
+        }
+
         StatRow("GPS Speed", speed.toDisplaySpeed(useImperial), Icons.Rounded.Speed)
         StatRow("Avg Speed", avgSpeed.toDisplaySpeed(useImperial), Icons.AutoMirrored.Rounded.TrendingFlat)
         StatRow("Distance", "%.1f km".format(distance), Icons.Rounded.Directions)
@@ -723,6 +739,40 @@ private fun ObdAlertBanner(obd: ObdSnapshot) {
                         fontWeight = FontWeight.Bold
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GpsSignalLostBanner() {
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        alpha = 0.85f,
+        glowColor = Color(0x33FFAA33)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Rounded.LocationOff,
+                contentDescription = null,
+                tint = Color(0xFFFFBB55),
+                modifier = Modifier.size(22.dp)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "GPS Signal Lost",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color(0xFFFFCC88),
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "Enable location or move to open sky",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFBBAA88)
+                )
             }
         }
     }
