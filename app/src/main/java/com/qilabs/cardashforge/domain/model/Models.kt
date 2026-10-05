@@ -15,6 +15,11 @@ enum class AppCategory {
     Other
 }
 
+data class DtcCode(
+    val code: String,
+    val description: String
+)
+
 data class ObdSnapshot(
     val speedKph: Int?,
     val rpm: Int?,
@@ -22,7 +27,8 @@ data class ObdSnapshot(
     val fuelLevelPercent: Int?,
     val connected: Boolean,
     val engineOverheat: Boolean = false,
-    val fuelLow: Boolean = false
+    val fuelLow: Boolean = false,
+    val dtcCodes: List<DtcCode> = emptyList()
 )
 
 data class WeatherSnapshot(
@@ -55,3 +61,19 @@ data class MediaSnapshot(
     val isPlaying: Boolean = false,
     val packageName: String? = null
 )
+
+data class VehicleSnapshot(
+    val driverDoorOpen: Boolean = false,
+    val passengerDoorOpen: Boolean = false,
+    val rearLeftDoorOpen: Boolean = false,
+    val rearRightDoorOpen: Boolean = false,
+    val trunkOpen: Boolean = false,
+    val targetTempC: Float? = null,
+    val fanSpeed: Int = 0,
+    val acOn: Boolean = false,
+    val gear: String = "P",
+    val steeringAngleDeg: Float = 0f,
+    val canBusConnected: Boolean = false
+) {
+    val anyDoorOpen: Boolean get() = driverDoorOpen || passengerDoorOpen || rearLeftDoorOpen || rearRightDoorOpen || trunkOpen
+}

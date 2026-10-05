@@ -1,21 +1,24 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# CarDashForge ProGuard / R8 Rules
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Room
+-keep class * extends androidx.room.RoomDatabase
+-dontwarn androidx.room.paging.**
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Hilt & Dagger
+-keep class * extends dagger.hilt.internal.UnsafeCasts
+-keepclassmembers class * {
+    @javax.inject.Inject <init>(...);
+}
+-keep class **_HiltModules*
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Kotlin Coroutines
+-keepclassmembers class kotlinx.coroutines.android.HandlerDispatcher {
+    <init>(...);
+}
+
+# Coil Image Loader
+-keep class coil3.** { *; }
+
+# Keep Data Models for DataStore & Room
+-keep class com.qilabs.cardashforge.domain.model.** { *; }
+-keep class com.qilabs.cardashforge.data.trip.** { *; }

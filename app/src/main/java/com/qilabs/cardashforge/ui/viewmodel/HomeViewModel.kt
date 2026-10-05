@@ -6,6 +6,8 @@ import com.qilabs.cardashforge.domain.model.MediaSnapshot
 import com.qilabs.cardashforge.domain.model.ObdSnapshot
 import com.qilabs.cardashforge.domain.model.TripSnapshot
 import com.qilabs.cardashforge.domain.model.WeatherSnapshot
+import com.qilabs.cardashforge.domain.model.VehicleSnapshot
+import com.qilabs.cardashforge.domain.repository.CanBusRepository
 import com.qilabs.cardashforge.domain.repository.MediaRepository
 import com.qilabs.cardashforge.domain.repository.ObdRepository
 import com.qilabs.cardashforge.domain.repository.TripRepository
@@ -22,7 +24,8 @@ class HomeViewModel @Inject constructor(
     private val tripRepository: TripRepository,
     private val obdRepository: ObdRepository,
     private val mediaRepository: MediaRepository,
-    private val weatherRepository: WeatherRepository
+    private val weatherRepository: WeatherRepository,
+    private val canBusRepository: CanBusRepository
 ) : ViewModel() {
 
     val tripState: StateFlow<TripSnapshot> = tripRepository.observeTrip()
@@ -53,6 +56,13 @@ class HomeViewModel @Inject constructor(
             initialValue = null
         )
 
+    val vehicleState: StateFlow<VehicleSnapshot> = canBusRepository.observeVehicle()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = VehicleSnapshot()
+        )
+
     val tripHistory: StateFlow<List<TripSnapshot>> = tripRepository.observeTripHistory()
         .stateIn(
             scope = viewModelScope,
@@ -77,6 +87,10 @@ class HomeViewModel @Inject constructor(
     }
 
     fun reconnectObd() = viewModelScope.launch { obdRepository.connect() }
+
+    fun readDtcCodes() = viewModelScope.launch { obdRepository.readDtcCodes() }
+
+    fun clearDtcCodes() = viewModelScope.launch { obdRepository.clearDtcCodes() }
 
     fun skipToNext() = viewModelScope.launch { mediaRepository.skipToNext() }
     fun skipToPrevious() = viewModelScope.launch { mediaRepository.skipToPrevious() }

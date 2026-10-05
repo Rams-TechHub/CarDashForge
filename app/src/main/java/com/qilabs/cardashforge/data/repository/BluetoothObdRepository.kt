@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
+import com.qilabs.cardashforge.domain.model.DtcCode
 import com.qilabs.cardashforge.domain.model.ObdSnapshot
 import com.qilabs.cardashforge.domain.repository.ObdRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -22,6 +23,8 @@ import java.io.BufferedReader
 import java.io.IOException
 import java.io.InputStreamReader
 import java.io.OutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -34,6 +37,8 @@ class BluetoothObdRepository @Inject constructor(
     companion object {
         private val SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
         private val OBD_KEYWORDS = listOf("obd", "elm", "vgate", "veepeak", "konnwei", "obdlink", "scan")
+        private const val WIFI_OBD_IP = "192.168.0.10"
+        private const val WIFI_OBD_PORT = 35000
         private const val OVERHEAT_C = 105
         private const val FUEL_LOW_PCT = 10
     }
@@ -45,33 +50,31 @@ class BluetoothObdRepository @Inject constructor(
     override fun observeObd(): Flow<ObdSnapshot> = _state.asStateFlow()
 
     private var connectionJob: Job? = null
+    private var activeWriter: OutputStream? = null
+    private var activeReader: BufferedReader? = null
 
     @SuppressLint("MissingPermission")
     override suspend fun connect() {
         connectionJob?.cancel()
-        val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
-        if (adapter == null || !adapter.isEnabled) {
-            _state.value = _state.value.copy(connected = false)
-            return
-        }
-        val device = adapter.bondedDevices
-            ?.firstOrNull { d -> OBD_KEYWORDS.any { kw -> d.name?.lowercase()?.contains(kw) == true } }
-            ?: run {
-                _state.value = _state.value.copy(connected = false)
-                return
-            }
-
-        val deviceAddress = device.address
         connectionJob = scope.launch {
             var backoffMs = 2_000L
             while (true) {
                 try {
-                    runObdSession(deviceAddress)
+                    // First attempt Bluetooth SPP
+                    val btAddress = findBluetoothDeviceAddress()
+                    if (btAddress != null) {
+                        runBtObdSession(btAddress)
+                    } else {
+                        // Fallback to Wi-Fi TCP OBD Socket (192.168.0.10:35000)
+                        runWifiObdSession()
+                    }
                     backoffMs = 2_000L
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
                     _state.value = _state.value.copy(connected = false)
+                    activeWriter = null
+                    activeReader = null
                     delay(backoffMs)
                     backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
                 }
@@ -80,7 +83,16 @@ class BluetoothObdRepository @Inject constructor(
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun runObdSession(address: String) = withContext(Dispatchers.IO) {
+    private fun findBluetoothDeviceAddress(): String? {
+        val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+        if (adapter == null || !adapter.isEnabled) return null
+        return adapter.bondedDevices
+            ?.firstOrNull { d -> OBD_KEYWORDS.any { kw -> d.name?.lowercase()?.contains(kw) == true } }
+            ?.address
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun runBtObdSession(address: String) = withContext(Dispatchers.IO) {
         val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
             ?: throw IOException("No Bluetooth adapter")
         val socket: BluetoothSocket = adapter.getRemoteDevice(address)
@@ -90,9 +102,30 @@ class BluetoothObdRepository @Inject constructor(
             socket.connect()
             val reader = BufferedReader(InputStreamReader(socket.inputStream))
             val writer = socket.outputStream
+            activeWriter = writer
+            activeReader = reader
             initElm327(writer, reader)
             pollLoop(writer, reader)
         } finally {
+            activeWriter = null
+            activeReader = null
+            runCatching { socket.close() }
+        }
+    }
+
+    private suspend fun runWifiObdSession() = withContext(Dispatchers.IO) {
+        val socket = Socket()
+        try {
+            socket.connect(InetSocketAddress(WIFI_OBD_IP, WIFI_OBD_PORT), 3000)
+            val reader = BufferedReader(InputStreamReader(socket.inputStream))
+            val writer = socket.outputStream
+            activeWriter = writer
+            activeReader = reader
+            initElm327(writer, reader)
+            pollLoop(writer, reader)
+        } finally {
+            activeWriter = null
+            activeReader = null
             runCatching { socket.close() }
         }
     }
@@ -108,7 +141,7 @@ class BluetoothObdRepository @Inject constructor(
             val coolant = coolantRaw?.let { it - 40 }
             val fuel = fuelRaw?.let { it * 100 / 255 }
 
-            _state.value = ObdSnapshot(
+            _state.value = _state.value.copy(
                 speedKph = speed,
                 rpm = rpm,
                 coolantTempC = coolant,
@@ -119,6 +152,34 @@ class BluetoothObdRepository @Inject constructor(
             )
             delay(1_000L)
         }
+    }
+
+    override suspend fun readDtcCodes(): List<DtcCode> = withContext(Dispatchers.IO) {
+        val writer = activeWriter
+        val reader = activeReader
+        if (writer == null || reader == null) return@withContext emptyList()
+
+        writer.write("03\r".toByteArray())
+        writer.flush()
+        val response = readUntilPrompt(reader, timeoutMs = 2_000L)
+        val codes = DtcParser.parseResponse(response)
+        _state.value = _state.value.copy(dtcCodes = codes)
+        return@withContext codes
+    }
+
+    override suspend fun clearDtcCodes(): Boolean = withContext(Dispatchers.IO) {
+        val writer = activeWriter
+        val reader = activeReader
+        if (writer == null || reader == null) return@withContext false
+
+        writer.write("04\r".toByteArray())
+        writer.flush()
+        val response = readUntilPrompt(reader, timeoutMs = 2_000L)
+        val success = response.uppercase().contains("44") || response.uppercase().contains("OK")
+        if (success) {
+            _state.value = _state.value.copy(dtcCodes = emptyList())
+        }
+        return@withContext success
     }
 
     private fun initElm327(writer: OutputStream, reader: BufferedReader) {
@@ -178,6 +239,8 @@ class BluetoothObdRepository @Inject constructor(
     override suspend fun disconnect() {
         connectionJob?.cancel()
         connectionJob = null
+        activeWriter = null
+        activeReader = null
         _state.value = _state.value.copy(connected = false)
     }
 }

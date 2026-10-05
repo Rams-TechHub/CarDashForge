@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material3.Icon
@@ -82,10 +83,11 @@ fun MediaWidget(
                     modifier = Modifier.size(64.dp).clip(RoundedCornerShape(8.dp))
                 )
             } else {
-                Image(
-                    painter = painterResource(id = R.drawable.media_album_art),
+                Icon(
+                    imageVector = Icons.Rounded.GraphicEq,
                     contentDescription = "Album Art",
-                    modifier = Modifier.size(64.dp)
+                    tint = Color(0xFF9DEBFF),
+                    modifier = Modifier.size(54.dp)
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))

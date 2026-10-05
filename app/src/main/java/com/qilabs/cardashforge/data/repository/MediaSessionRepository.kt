@@ -8,6 +8,10 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Build
 import com.qilabs.cardashforge.domain.model.MediaSnapshot
 import com.qilabs.cardashforge.domain.repository.MediaRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,7 +30,18 @@ class MediaSessionRepository @Inject constructor(
     private val mediaSessionManager =
         context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
 
+    private val audioManager =
+        context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
     private var activeController: MediaController? = null
+
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        when (focusChange) {
+            AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                activeController?.transportControls?.pause()
+            }
+        }
+    }
 
     override fun observeMedia(): Flow<MediaSnapshot> = callbackFlow {
         val callback = object : MediaController.Callback() {
@@ -51,15 +66,16 @@ class MediaSessionRepository @Inject constructor(
             activeController = initialControllers?.firstOrNull()
             activeController?.registerCallback(callback)
             trySend(createSnapshot(activeController))
+            mediaSessionManager.addOnActiveSessionsChangedListener(sessionListener, null)
         } catch (e: SecurityException) {
-            trySend(MediaSnapshot(title = "Permission Required", artist = "Grant Notification Access"))
+            trySend(MediaSnapshot(title = "No Media Active", artist = "Select a music app"))
+        } catch (e: Exception) {
+            trySend(MediaSnapshot(title = "Media Player", artist = "Ready"))
         }
 
-        mediaSessionManager.addOnActiveSessionsChangedListener(sessionListener, null)
-
         awaitClose {
-            mediaSessionManager.removeOnActiveSessionsChangedListener(sessionListener)
-            activeController?.unregisterCallback(callback)
+            runCatching { mediaSessionManager.removeOnActiveSessionsChangedListener(sessionListener) }
+            runCatching { activeController?.unregisterCallback(callback) }
         }
     }.onStart {
         emit(MediaSnapshot())
@@ -82,7 +98,23 @@ class MediaSessionRepository @Inject constructor(
         )
     }
 
-    override suspend fun play() { activeController?.transportControls?.play() }
+    override suspend fun play() {
+        requestAudioFocus()
+        activeController?.transportControls?.play()
+    }
+
+    private fun requestAudioFocus() {
+        val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            .setOnAudioFocusChangeListener(audioFocusListener)
+            .build()
+        audioManager.requestAudioFocus(focusRequest)
+    }
     override suspend fun pause() { activeController?.transportControls?.pause() }
     override suspend fun skipToNext() { activeController?.transportControls?.skipToNext() }
     override suspend fun skipToPrevious() { activeController?.transportControls?.skipToPrevious() }

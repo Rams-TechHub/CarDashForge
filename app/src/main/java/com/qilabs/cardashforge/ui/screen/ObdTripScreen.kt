@@ -174,10 +174,75 @@ fun ObdTripScreen(onBack: () -> Unit, viewModel: HomeViewModel = hiltViewModel()
             }
             GlassSurface(modifier = Modifier.fillMaxWidth(), alpha = 0.8f) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Trip Session", style = MaterialTheme.typography.titleMedium)
-                    Text("Distance: %.1f km".format(trip.distanceKm))
-                    Text("Average Speed: ${trip.averageSpeedKph} km/h")
-                    Text("Current GPS: ${trip.gpsSpeedKph} km/h")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Current Trip Session", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                        androidx.compose.material3.Button(
+                            onClick = { viewModel.startNewTrip() },
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0x444DA3FF))
+                        ) {
+                            Text("Reset Trip")
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Distance: %.1f km".format(trip.distanceKm), color = Color(0xFFD7E9FF))
+                        Text("Avg Speed: ${trip.averageSpeedKph} km/h", color = Color(0xFFD7E9FF))
+                        Text("GPS Speed: ${trip.gpsSpeedKph} km/h", color = Color(0xFF9DEBFF))
+                    }
+                }
+            }
+
+            // Diagnostic Trouble Codes (DTC) Scanner Panel
+            GlassSurface(modifier = Modifier.fillMaxWidth(), alpha = 0.8f) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("DTC Check Engine Diagnostics", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.material3.Button(
+                                onClick = { viewModel.readDtcCodes() },
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0x444DA3FF))
+                            ) {
+                                Text("Scan Codes")
+                            }
+                            androidx.compose.material3.Button(
+                                onClick = { viewModel.clearDtcCodes() },
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0x44EF4444))
+                            ) {
+                                Text("Clear MIL")
+                            }
+                        }
+                    }
+
+                    if (obd.dtcCodes.isEmpty()) {
+                        Text("No active Check Engine DTC codes detected.", color = Color(0xFF4ADE80), style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            obd.dtcCodes.forEach { dtc ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = dtc.code,
+                                        color = Color(0xFFFF6B6B),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                    )
+                                    Text(dtc.description, color = Color(0xFFD7E9FF), style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

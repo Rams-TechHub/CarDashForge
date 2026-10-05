@@ -2,12 +2,14 @@ package com.qilabs.cardashforge.di
 
 import android.content.Context
 import com.qilabs.cardashforge.domain.repository.AppsRepository
+import com.qilabs.cardashforge.domain.repository.CanBusRepository
 import com.qilabs.cardashforge.domain.repository.MediaRepository
 import com.qilabs.cardashforge.domain.repository.ObdRepository
 import com.qilabs.cardashforge.domain.repository.TripRepository
 import com.qilabs.cardashforge.domain.repository.WeatherRepository
 import com.qilabs.cardashforge.data.repository.AndroidAppsRepository
 import com.qilabs.cardashforge.data.repository.BluetoothObdRepository
+import com.qilabs.cardashforge.data.repository.McuCanBusRepository
 import androidx.room.Room
 import com.qilabs.cardashforge.data.repository.LocationTripRepository
 import com.qilabs.cardashforge.data.trip.TripDao
@@ -62,6 +64,13 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideWeatherRepository(@ApplicationContext context: Context): WeatherRepository =
-        OpenWeatherMapRepository(context)
+    fun provideWeatherRepository(
+        @ApplicationContext context: Context,
+        preferencesRepository: com.qilabs.cardashforge.data.preferences.AppPreferencesRepository
+    ): WeatherRepository = OpenWeatherMapRepository(context, preferencesRepository)
+
+    @Provides
+    @Singleton
+    fun provideCanBusRepository(@ApplicationContext context: Context): CanBusRepository =
+        McuCanBusRepository(context)
 }

@@ -22,6 +22,8 @@ interface ObdRepository {
     fun observeObd(): Flow<ObdSnapshot>
     suspend fun connect()
     suspend fun disconnect()
+    suspend fun readDtcCodes(): List<com.qilabs.cardashforge.domain.model.DtcCode>
+    suspend fun clearDtcCodes(): Boolean
 }
 
 interface MediaRepository {
@@ -36,4 +38,9 @@ interface MediaRepository {
 interface WeatherRepository {
     fun observeWeather(): Flow<WeatherSnapshot?>
     suspend fun refresh()
+}
+
+interface CanBusRepository {
+    fun observeVehicle(): Flow<com.qilabs.cardashforge.domain.model.VehicleSnapshot>
+    suspend fun updateVehicleState(updater: (com.qilabs.cardashforge.domain.model.VehicleSnapshot) -> com.qilabs.cardashforge.domain.model.VehicleSnapshot)
 }

@@ -1,100 +1,46 @@
-# CarDashForge
+# CarDashForge 🚀
 
-CarDashForge is a modern, driving-safe Android launcher for car head units, built with Kotlin, Jetpack Compose, and Material 3.
+CarDashForge is a modern, high-performance, driving-safe custom Android launcher designed for Android Automotive and aftermarket car head units, built with 100% Kotlin, Jetpack Compose, and Material 3 glassmorphic design.
 
-## Vision
+---
 
-Build a premium, landscape-first launcher that feels fast, readable, and safe while driving, with a clear path from a strong Phase 1 foundation to production-grade daily use.
+## 🌟 Key Features
 
-## Current Status
+* 🚀 **Default Launcher Core**: Manifest set as default `HOME` launcher with boot completion auto-start.
+* 🏎️ **Sports Cockpit Tachometer**: Hardware-accelerated 60fps Compose Canvas tachometer gauge with dynamic redline glow (>6000 RPM) and digital speed readout.
+* 🚘 **CAN Bus & MCU Integration**: Interactive 2D vector vehicle status graphic with live door open indicators (Driver, Passenger, Rear, Trunk) and active gear badge (`P`/`R`/`N`/`D`).
+* 🩺 **OBD2 Telemetry & DTC Diagnostics Scanner**: Real-time ELM327 polling over Bluetooth SPP or Wi-Fi TCP (`192.168.0.10:35000`) for Speed (`010D`), RPM (`010C`), Coolant Temp (`0105`), and Fuel Level (`012F`). Includes a **Check Engine DTC Code Scanner** (`03`) and **MIL Code Clearer** (`04`).
+* ❄️ **Integrated HVAC Climate Bar**: Always-accessible dual-zone glass climate control bar ($\pm0.5^\circ\text{C}$ adjustments, fan speed display, A/C toggle).
+* 🎵 **Media & Audio Focus Engine**: Real-time system `MediaSession` controller (album art, track position/duration, play/pause/skip) with native `AudioFocusRequest` handling and steering wheel key intercepts.
+* 🛍️ **Forge Store Marketplace**: Curated car app installer, custom driving theme presets (**Electric Cyan**, **Neon Purple**, **Amber Racing**, **Emerald Green**, **Crimson Red**), and layout shortcuts.
+* 🛡️ **Burn-in Protection Screensaver**: Clock screensaver with anti-burn-in drift animation for car OLED/LCD displays.
 
-The project has moved from an empty Compose template to a functional launcher foundation:
+---
 
-- Home launcher intent is configured in the manifest (`HOME`, `DEFAULT`, `LAUNCHER`).
-- App architecture is in place: MVVM + Repository + Hilt DI + Coroutines/Flow.
-- Main navigation shell is implemented: onboarding, home, app drawer, settings.
-- Car-focused dashboard UI is implemented with glassmorphic surfaces and large touch targets.
-- Split-screen layout base is present with draggable ratio control.
-- App drawer loads installed apps and supports search.
-- OBD and trip data repositories are scaffolded with live data hooks.
-- Runtime permission flow is implemented for location, Bluetooth, and notifications.
-- Boot receiver is present for startup behavior testing.
+## 🏗️ Architecture & Tech Stack
 
-## Tech Stack
+* **Language:** Kotlin 100%
+* **UI:** Jetpack Compose + Material 3 + Custom Glassmorphic Surfaces
+* **Architecture:** MVVM + Repository Pattern
+* **Dependency Injection:** Hilt
+* **Async & Data:** Coroutines + StateFlow
+* **Storage:** DataStore Preferences + Room Database (`TripDatabase`)
+* **Navigation:** Navigation Compose
+* **Location:** Google Play Services Location (Fused Location)
+* **Min SDK / Target SDK:** 29 (Android 10) / 35 (Android 15)
 
-- **Language:** Kotlin (100%)
-- **UI:** Jetpack Compose + Material 3
-- **Architecture:** MVVM + Repository
-- **DI:** Hilt
-- **Async/Data:** Coroutines + Flow + StateFlow
-- **Navigation:** Navigation Compose
-- **Location:** Google Play Services Location
-- **Min/Target SDK:** 29 / 35
+---
 
-## Implemented Modules
+## 🛠️ Build & Installation
 
-- **App Entry**
-  - `CarDashForgeApp` (`@HiltAndroidApp`)
-  - `MainActivity` (`@AndroidEntryPoint`)
-- **Navigation**
-  - `CarDashNavHost` with onboarding permission gate
-- **Screens**
-  - `OnboardingScreen`
-  - `HomeDashboardScreen`
-  - `AppDrawerScreen`
-  - `SettingsScreen`
-- **Data/Domain**
-  - `AppsRepository` + Android package manager implementation
-  - `TripRepository` + location implementation
-  - `ObdRepository` + Bluetooth OBD scaffold
+### Debug Build
+```bash
+./gradlew :app:assembleDebug
+```
 
-## Permissions and Safety
+### Production Release Build
+```bash
+./gradlew :app:assembleRelease
+```
 
-Declared and handled for runtime flow:
-
-- Location: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`
-- Bluetooth: `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT` (+ legacy for API <= 30)
-- Notifications: `POST_NOTIFICATIONS`
-- Boot: `RECEIVE_BOOT_COMPLETED`
-
-Onboarding includes:
-
-- Request flow for required runtime permissions
-- Recovery path to app settings for permanently denied permissions
-
-## Testing Readiness (Current)
-
-Current debug build is successful and suitable for on-device validation of:
-
-- Launcher selection and default HOME behavior
-- Onboarding permission UX
-- Dashboard rendering and split panel gestures
-- App drawer loading/search and app launch intent behavior
-
-## Production Roadmap
-
-See [ROADMAP.md](./ROADMAP.md) for detailed phased milestones, acceptance criteria, and release path.
-
-## Next Priority Work
-
-1. Replace OBD mock values with real ELM327 PID polling pipeline.
-2. Upgrade trip computer to robust continuous tracking and trip session persistence.
-3. Integrate MediaSession for real playback metadata and controls.
-4. Persist settings/profile/theme/split presets via DataStore.
-5. Add production QA suite, telemetry, crash monitoring, and release hardening.
-
-## Run and Verify
-
-1. Build:
-   - `./gradlew :app:assembleDebug` (Linux/macOS)
-   - `.\gradlew.bat :app:assembleDebug` (Windows)
-2. Install on test head unit or emulator.
-3. Grant runtime permissions in onboarding.
-4. Set CarDashForge as default launcher.
-5. Validate dashboard, drawer, settings, and startup behavior.
-
-## Notes
-
-- OBD data path currently includes a scaffold and placeholder values for UI wiring.
-- Media and navigation panels are foundation widgets pending full app integration.
-- This repository is now structured for iterative delivery to production quality.
+Output APK will be generated in `app/build/outputs/apk/release/app-release.apk`.

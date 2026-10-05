@@ -12,11 +12,14 @@ import com.qilabs.cardashforge.ui.screen.ForgeStoreScreen
 import com.qilabs.cardashforge.ui.screen.HomeDashboardScreen
 import com.qilabs.cardashforge.ui.screen.MusicPlayerScreen
 import com.qilabs.cardashforge.ui.screen.ObdTripScreen
-import com.qilabs.cardashforge.ui.screen.OnboardingScreen
+import com.qilabs.cardashforge.ui.screen.SetupWizardScreen
 import com.qilabs.cardashforge.ui.screen.SettingsScreen
 import com.qilabs.cardashforge.ui.viewmodel.AppSettingsViewModel
 
+import com.qilabs.cardashforge.ui.screen.BootSplashScreen
+
 object Destinations {
+    const val Boot = "boot"
     const val Onboarding = "onboarding"
     const val Home = "home"
     const val Drawer = "drawer"
@@ -32,15 +35,25 @@ fun CarDashNavHost(
     navController: NavHostController = rememberNavController()
 ) {
     val context = LocalContext.current
-    val startDestination = if (hasAllRuntimePermissions(context)) Destinations.Home else Destinations.Onboarding
-    NavHost(navController = navController, startDestination = startDestination) {
+    NavHost(navController = navController, startDestination = Destinations.Boot) {
+        composable(Destinations.Boot) {
+            BootSplashScreen(
+                onBootComplete = {
+                    val nextTarget = if (hasAllRuntimePermissions(context)) Destinations.Home else Destinations.Onboarding
+                    navController.navigate(nextTarget) {
+                        popUpTo(Destinations.Boot) { inclusive = true }
+                    }
+                }
+            )
+        }
         composable(Destinations.Onboarding) {
-            OnboardingScreen(
-                onContinue = {
+            SetupWizardScreen(
+                onSetupComplete = {
                     navController.navigate(Destinations.Home) {
                         popUpTo(Destinations.Onboarding) { inclusive = true }
                     }
-                }
+                },
+                appSettingsViewModel = appSettingsViewModel
             )
         }
         composable(Destinations.Home) {

@@ -68,6 +68,18 @@ class AppSettingsViewModel @Inject constructor(
         initialValue = ""
     )
 
+    val weatherApiKey: StateFlow<String> = preferencesRepository.weatherApiKey.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = ""
+    )
+
+    val accentColorHex: StateFlow<String> = preferencesRepository.accentColorHex.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = "#4DA3FF"
+    )
+
     fun setDarkTheme(value: Boolean) = viewModelScope.launch { preferencesRepository.setDarkTheme(value) }
     fun setClockScreensaver(value: Boolean) = viewModelScope.launch {
         preferencesRepository.setClockScreensaver(value)
@@ -80,4 +92,6 @@ class AppSettingsViewModel @Inject constructor(
     fun setMediaApp(value: String) = viewModelScope.launch { preferencesRepository.setMediaApp(value) }
     fun setNavigationApp(value: String) = viewModelScope.launch { preferencesRepository.setNavigationApp(value) }
     fun setPhoneApp(value: String) = viewModelScope.launch { preferencesRepository.setPhoneApp(value) }
+    fun setWeatherApiKey(value: String) = viewModelScope.launch { preferencesRepository.setWeatherApiKey(value) }
+    fun setAccentColorHex(value: String) = viewModelScope.launch { preferencesRepository.setAccentColorHex(value) }
 }

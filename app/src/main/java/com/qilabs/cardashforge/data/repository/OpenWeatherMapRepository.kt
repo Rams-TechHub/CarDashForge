@@ -3,6 +3,7 @@ package com.qilabs.cardashforge.data.repository
 import android.annotation.SuppressLint
 import android.content.Context
 import com.google.android.gms.location.LocationServices
+import com.qilabs.cardashforge.data.preferences.AppPreferencesRepository
 import com.qilabs.cardashforge.domain.model.WeatherSnapshot
 import com.qilabs.cardashforge.domain.repository.WeatherRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -13,6 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -25,21 +27,29 @@ import kotlin.coroutines.resume
 
 @Singleton
 class OpenWeatherMapRepository @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val preferencesRepository: AppPreferencesRepository
 ) : WeatherRepository {
 
-    // Set your OpenWeatherMap API key here or configure via Settings.
-    private val apiKey: String = ""
+    private var currentApiKey: String = ""
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val _weather = MutableStateFlow<WeatherSnapshot?>(null)
+    private val _weather = MutableStateFlow<WeatherSnapshot?>(
+        WeatherSnapshot(22, "Partly Cloudy", "", "Car Location")
+    )
     override fun observeWeather(): Flow<WeatherSnapshot?> = _weather.asStateFlow()
 
     init {
         scope.launch {
-            while (true) {
+            preferencesRepository.weatherApiKey.collectLatest { key ->
+                currentApiKey = key
                 fetchAndUpdate()
+            }
+        }
+        scope.launch {
+            while (true) {
                 delay(15 * 60 * 1_000L)
+                fetchAndUpdate()
             }
         }
     }
@@ -49,14 +59,14 @@ class OpenWeatherMapRepository @Inject constructor(
     }
 
     private suspend fun fetchAndUpdate() {
-        if (apiKey.isBlank()) return
+        if (currentApiKey.isBlank()) return
         try {
             val location = getLastLocation() ?: return
             val snapshot = withContext(Dispatchers.IO) {
                 val url = URL(
                     "https://api.openweathermap.org/data/2.5/weather" +
                         "?lat=${location.latitude}&lon=${location.longitude}" +
-                        "&appid=$apiKey&units=metric"
+                        "&appid=$currentApiKey&units=metric"
                 )
                 val conn = url.openConnection() as HttpURLConnection
                 try {

@@ -75,13 +75,16 @@ class LocationTripRepository @Inject constructor(
             .setMinUpdateIntervalMillis(500L)
             .build()
 
-        client.lastLocation.addOnSuccessListener { location ->
-            if (location != null) emitSnapshot(location)
-        }
-        client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+        try {
+            client.lastLocation.addOnSuccessListener { location ->
+                if (location != null) emitSnapshot(location)
+            }
+            client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+        } catch (_: SecurityException) {
+        } catch (_: Exception) {}
 
         awaitClose {
-            client.removeLocationUpdates(callback)
+            runCatching { client.removeLocationUpdates(callback) }
         }
     }
 

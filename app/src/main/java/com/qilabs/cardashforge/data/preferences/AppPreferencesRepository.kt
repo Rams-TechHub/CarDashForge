@@ -29,6 +29,8 @@ class AppPreferencesRepository @Inject constructor(
     val mediaApp: Flow<String> = context.dataStore.data.map { it[Keys.MediaApp] ?: "" }
     val navigationApp: Flow<String> = context.dataStore.data.map { it[Keys.NavigationApp] ?: "" }
     val phoneApp: Flow<String> = context.dataStore.data.map { it[Keys.PhoneApp] ?: "" }
+    val weatherApiKey: Flow<String> = context.dataStore.data.map { it[Keys.WeatherApiKey] ?: "" }
+    val accentColorHex: Flow<String> = context.dataStore.data.map { it[Keys.AccentColorHex] ?: "#4DA3FF" }
 
     suspend fun setDarkTheme(value: Boolean) = context.dataStore.edit { it[Keys.DarkTheme] = value }
     suspend fun setClockScreensaver(value: Boolean) =
@@ -51,6 +53,8 @@ class AppPreferencesRepository @Inject constructor(
     suspend fun setMediaApp(value: String) = context.dataStore.edit { it[Keys.MediaApp] = value }
     suspend fun setNavigationApp(value: String) = context.dataStore.edit { it[Keys.NavigationApp] = value }
     suspend fun setPhoneApp(value: String) = context.dataStore.edit { it[Keys.PhoneApp] = value }
+    suspend fun setWeatherApiKey(value: String) = context.dataStore.edit { it[Keys.WeatherApiKey] = value }
+    suspend fun setAccentColorHex(value: String) = context.dataStore.edit { it[Keys.AccentColorHex] = value }
 
     private object Keys {
         val DarkTheme: Preferences.Key<Boolean> = booleanPreferencesKey("dark_theme")
@@ -63,5 +67,7 @@ class AppPreferencesRepository @Inject constructor(
         val MediaApp: Preferences.Key<String> = stringPreferencesKey("media_app")
         val NavigationApp: Preferences.Key<String> = stringPreferencesKey("navigation_app")
         val PhoneApp: Preferences.Key<String> = stringPreferencesKey("phone_app")
+        val WeatherApiKey: Preferences.Key<String> = stringPreferencesKey("weather_api_key")
+        val AccentColorHex: Preferences.Key<String> = stringPreferencesKey("accent_color_hex")
     }
 }
